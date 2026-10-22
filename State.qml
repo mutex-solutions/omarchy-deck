@@ -69,7 +69,7 @@ Item {
 
   // ---- the five members Deck reads ----
   readonly property string label: "Tailscale"
-  readonly property string icon: "⬡"
+  readonly property string icon: "󱗼"
   readonly property string detail: {
     if (!installed) return "not installed"
     if (needsLogin) return "needs sign-in"

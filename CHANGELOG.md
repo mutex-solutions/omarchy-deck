@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- The tile glyph is a Material dot grid, which is the Tailscale mark, instead of a hexagon that read much smaller than its neighbours.
+
 ## 0.1.0
 
 First release.

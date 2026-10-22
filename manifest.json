@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "mutex-solutions.tailscale",
   "name": "Tailscale",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "mutex-solutions",
   "license": "MIT",
   "description": "Tailscale status, machines and exit nodes for Omarchy, as a bar widget or a Deck section.",
