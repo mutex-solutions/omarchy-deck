@@ -18,7 +18,7 @@ Column {
   property string installError: ""
 
   signal back()
-  signal installRequested(string url)
+  signal installRequested(string url, string path)
   signal registryChanged()
 
   property var sections: []
@@ -495,8 +495,17 @@ Column {
 
   Entry {
     id: urlField
-    placeholder: "github.com/owner/repo or …/tree/main/folder"
-    onAccepted: mg.installRequested(text)
+    placeholder: "github.com/owner/repo"
+    onAccepted: mg.installRequested(text, pathField.text)
+  }
+
+  // Optional: the folder inside the repository that holds the section
+  // (deck.json or deck/Section.qml). Empty means the repository root, or the
+  // folder a …/tree/<branch>/<folder> link already names.
+  Entry {
+    id: pathField
+    placeholder: "Folder in the repository (optional), e.g. sections/weather"
+    onAccepted: mg.installRequested(urlField.text, text)
   }
 
   Item {
@@ -508,7 +517,7 @@ Column {
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       label: mg.installing ? "Installing…" : "Install"
-      onPicked: if (!mg.installing) mg.installRequested(urlField.text)
+      onPicked: if (!mg.installing) mg.installRequested(urlField.text, pathField.text)
     }
 
     Text {

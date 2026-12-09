@@ -19,6 +19,9 @@ installed.
   refuses a copy edited by hand (`--force` drops the edits).
 - **Sections page:** Deck, then one row per section with its version, origin,
   Update and Remove. A removed default section stays on the Add page.
+- **Add from GitHub** has a second, optional field for the folder inside the
+  repository (both on Sections and on the Add page); `installPath` does the same
+  over IPC.
 - **Migration** is automatic: Deck runs `deck-sections migrate` when the
   registry is from an older Deck. 0.11.0's sections, the old per-section
   plugins, and sections added from repositories (0.11.0's full clones) are all
