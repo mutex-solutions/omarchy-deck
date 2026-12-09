@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "mutex-solutions.audio",
+  "name": "Audio",
+  "version": "0.7.1",
+  "author": "mutex-solutions",
+  "license": "MIT",
+  "description": "Output, input, per-app streams, Bluetooth codec and rate, and parametric headphone EQ for Omarchy, as a bar widget or a Deck section.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Audio",
+    "description": "Volume and output",
+    "category": "Audio",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
