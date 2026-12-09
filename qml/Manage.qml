@@ -497,7 +497,7 @@ Column {
 
   Entry {
     id: urlField
-    placeholder: "https://github.com/user/omarchy-plugin"
+    placeholder: "github.com/owner/repo or …/tree/main/folder"
     onAccepted: mg.installRequested(text)
   }
 

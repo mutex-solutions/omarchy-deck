@@ -1962,7 +1962,7 @@ Panel {
           id: repoField
           width: parent.width
           height: Style.space(28)
-          placeholderText: "https://github.com/user/omarchy-plugin"
+          placeholderText: "github.com/owner/repo or …/tree/main/folder"
           placeholderTextColor: Util.alpha(Color.foreground, 0.35)
           color: Color.foreground
           font.family: Style.font.family
