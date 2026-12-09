@@ -89,18 +89,19 @@ Column {
     return s.slug + (s.path ? "/" + s.path : "")
   }
 
+  // Version and origin first, the check's verdict last: while checking, a
+  // spinner holds the verdict's place, so nothing before it moves.
   function statusText(s) {
-    var v = String(s.versionLabel || "") || "no version"
-    var out
-    if (s.state === "latest") out = v + "  ·  latest"
-    else if (s.state === "update") out = v + "  →  " + String(s.latestLabel || "newer")
-    else if (s.state === "ahead") out = v + "  ·  ahead of GitHub"
-    else if (s.state === "unknown") out = v + "  ·  could not check"
-    else if (s.state === "gone") out = v + "  ·  no longer in its repository"
-    else if (s.state === "local") out = v + "  ·  local"
-    else out = v
+    var out = String(s.versionLabel || "") || "no version"
     var from = originText(s)
     if (from !== "") out += "  ·  " + from
+    if (checking) return out + "  ·"
+    if (s.state === "latest") out += "  ·  latest"
+    else if (s.state === "update") out += "  ·  " + String(s.latestLabel || "newer") + " available"
+    else if (s.state === "ahead") out += "  ·  ahead of GitHub"
+    else if (s.state === "unknown") out += "  ·  could not check"
+    else if (s.state === "gone") out += "  ·  no longer in its repository"
+    else if (s.state === "local") out += "  ·  local"
     if (s.dirty === true) out += "  ·  edited here"
     return out
   }
@@ -375,7 +376,7 @@ Column {
     Chip {
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      label: mg.checking ? "Checking…" : "Reload"
+      label: "Reload"
       onPicked: {
         mg.registryChanged()
         mg.refresh()
@@ -445,15 +446,39 @@ Column {
           font.bold: true
         }
 
-        Text {
+        Row {
           width: parent.width
-          elide: Text.ElideRight
-          text: mg.statusText(row.modelData)
-          color: row.modelData.state === "update" ? Color.accent
-            : row.modelData.state === "unknown" ? Color.urgent
-            : Util.alpha(Color.foreground, 0.55)
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
+          spacing: Style.space(4)
+
+          Text {
+            id: status
+            width: Math.min(implicitWidth, parent.width - (spin.visible ? spin.width + parent.spacing : 0))
+            elide: Text.ElideRight
+            text: mg.statusText(row.modelData)
+            color: mg.checking ? Util.alpha(Color.foreground, 0.55)
+              : row.modelData.state === "update" ? Color.accent
+              : row.modelData.state === "unknown" ? Color.urgent
+              : Util.alpha(Color.foreground, 0.55)
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+
+          Text {
+            id: spin
+            visible: mg.checking
+            anchors.verticalCenter: status.verticalCenter
+            text: "󰦖"
+            color: Util.alpha(Color.foreground, 0.55)
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+
+            RotationAnimator on rotation {
+              running: spin.visible && !Style.reduceMotion
+              from: 0; to: 360
+              duration: Style.duration(800)
+              loops: Animation.Infinite
+            }
+          }
         }
       }
 
