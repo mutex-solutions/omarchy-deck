@@ -17,6 +17,9 @@ Item {
   property var host: null
 
   readonly property var st: state
+  // Where this section lives in the Deck checkout, so the copied command runs
+  // from any install location.
+  readonly property string installCmd: "bash " + String(Qt.resolvedUrl("../scripts/install-helper.sh")).replace("file://", "")
   readonly property color fg: Color.foreground
   readonly property string family: Style.font.family
   readonly property bool ready: !!st && st.present
@@ -373,13 +376,13 @@ Item {
       Button {
         width: parent.width
         leftAlign: true
-        text: "bash ~/.config/omarchy/plugins/mutex-solutions.battery/scripts/install-helper.sh"
+        text: page.installCmd
         fontSize: Style.font.caption
         foreground: page.fg
         fontFamily: page.family
         bordered: true
         tooltipText: "Copy"
-        onClicked: Quickshell.execDetached(["wl-copy", "bash ~/.config/omarchy/plugins/mutex-solutions.battery/scripts/install-helper.sh"])
+        onClicked: Quickshell.execDetached(["wl-copy", page.installCmd])
       }
     }
 

@@ -16,6 +16,13 @@ Item {
   readonly property string detail: enabled ? "lid ignored" : "off"
   readonly property string icon: "󰌢"
 
+  // The Hyprland lid binding calls ~/.local/bin/agent-mode by name, so the
+  // helper must be on PATH. Install it from this section's own bin/ on load:
+  // idempotent, and only when it differs, so a running inhibitor is not
+  // disturbed on every shell start.
+  readonly property string bundledHelper: String(Qt.resolvedUrl("../bin/agent-mode")).replace("file://", "")
+  readonly property string helperPath: Quickshell.env("HOME") + "/.local/bin/agent-mode"
+
   function refresh() {
     if (!statusProc.running) statusProc.running = true
   }
@@ -25,8 +32,15 @@ Item {
   }
 
   Process {
+    id: bootstrap
+    command: ["bash", "-c", "cmp -s \"$1\" \"$2\" || install -Dm755 \"$1\" \"$2\"",
+              "lid-awake", s.bundledHelper, s.helperPath]
+    onExited: s.refresh()
+  }
+
+  Process {
     id: statusProc
-    command: ["agent-mode", "status"]
+    command: [s.helperPath, "status"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
@@ -40,7 +54,7 @@ Item {
 
   Process {
     id: toggleProc
-    command: ["agent-mode", "toggle"]
+    command: [s.helperPath, "toggle"]
     onExited: settleTimer.restart()
   }
 
@@ -64,5 +78,5 @@ Item {
     onTriggered: s.refresh()
   }
 
-  Component.onCompleted: refresh()
+  Component.onCompleted: bootstrap.running = true
 }

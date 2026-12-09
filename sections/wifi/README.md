@@ -1,32 +1,12 @@
 # Wi-Fi
 
-Wi-Fi status, networks and connection for Omarchy. A bar widget, or a section
-inside [Deck](https://github.com/mutex-solutions/omarchy-deck).
+Wi-Fi status, networks and connection for Omarchy. A section of [Deck](../../README.md).
 
-## Standalone
+## In Deck
 
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-wifi --enable
-```
-
-Click the Wi-Fi icon: the connected network in its own group, the rest below,
-signal on the right, and a password field for a network that needs one.
-
-## Inside Deck
-
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-wifi
-```
-
-Then add the section to Deck's registry:
-
-```json
-{ "id": "wifi", "title": "Wi-Fi",
-  "file": "/home/YOU/.config/omarchy/plugins/mutex-solutions.wifi/deck/Section.qml",
-  "page": "/home/YOU/.config/omarchy/plugins/mutex-solutions.wifi/deck/Page.qml" }
-```
-
-`install-bundle.sh` in the Deck repo does this for every section at once.
+Built into [Deck](../../README.md): installing Deck installs this section, and
+it lives in `sections/wifi/`. If it is not on the grid, press **Edit → + Add**
+and pick Wi-Fi.
 
 ## How it is built
 
@@ -35,7 +15,6 @@ Then add the section to Deck's registry:
 | `State.qml` | enabled state, device, networks, connect and join |
 | `deck/Section.qml` | the five members Deck reads |
 | `deck/Page.qml` | the panel content |
-| `Panel.qml` | the standalone bar widget and its popup |
 
 State comes from Quickshell's `Networking` service, the same one the stock
 Omarchy network panel reads, so there is no helper and no polling.
@@ -52,4 +31,4 @@ Omarchy 4.x with NetworkManager.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, as Deck.

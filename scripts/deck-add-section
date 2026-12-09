@@ -1,46 +1,46 @@
 #!/usr/bin/env bash
 #
-# Add a Deck section from a git URL, or register a plugin that is already
-# installed (the embedded catalog knows its id, so no clone is needed).
+# Add a Deck section from a git repository, optionally from a folder inside it.
+#
+#   deck-add-section https://github.com/acme/deck-extras --path sections/weather
+#   deck-add-section https://github.com/acme/omarchy-weather
+#   deck-add-section https://github.com/acme/deck-extras/tree/main/sections/weather
+#
+# Options:
+#   --path <dir>          folder of the repository holding deck/Section.qml
+#                         (default: the repository root)
+#   --section-id <id>     the registry key (default: the folder's name)
+#   --section-file <f>    a deck/*.qml other than deck/Section.qml
+#   --title <text>        the page title (default: manifest name, else the id)
+#
+# A section is not a plugin, so the repository is not installed with
+# `omarchy plugin add`. It is cloned once per repository into
+# ~/.local/share/deck/sources/<owner>/<repo>, and its entry, with `repo` and
+# `path` so it can be checked and updated, is merged into
+# ~/.config/deck/sections.json with one atomic rename.
+#
+# The sections built into Deck are already registered; asking for one of them
+# reports it and changes nothing.
 #
 # One JSON object on stdout, always. Exit 0 only when the registry was written.
-#
-#   deck-add-section https://github.com/user/omarchy-thing
-#   deck-add-section --id mutex-solutions.audio --title Audio
-#
-# The plugin is cloned with `omarchy plugin add --yes`, then its manifest is
-# read for the id and name, its deck/Section.qml is required, and its entry is
-# merged into ~/.config/deck/sections.json. Registration is one atomic rename:
-# a failure leaves the old registry intact.
 
 set -euo pipefail
 
-PLUGINS="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
-USER_REG="${XDG_CONFIG_HOME:-$HOME/.config}/deck/sections.json"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+USER_REG="$CONFIG/deck/sections.json"
+SOURCES_DIR="$DATA/deck/sources"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-BUNDLED="$SCRIPT_DIR/../sections.json"
+REGISTRY="$SCRIPT_DIR/deck-registry"
+SELF_SLUG="mutex-solutions/omarchy-deck"
 
 URL=""
-WANT_ID=""
+WANT_PATH=""
 WANT_TITLE=""
 WANT_SECTION_ID=""
 WANT_SECTION_FILE=""
 
-usage() {
-  sed -n '3,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
-}
-
-while (($# > 0)); do
-  case "$1" in
-    --id)         WANT_ID="${2:?--id needs a value}"; shift 2 ;;
-    --section-id) WANT_SECTION_ID="${2:?--section-id needs a value}"; shift 2 ;;
-    --section-file) WANT_SECTION_FILE="${2:?--section-file needs a value}"; shift 2 ;;
-    --title)      WANT_TITLE="${2:?--title needs a value}"; shift 2 ;;
-    -h|--help) usage; exit 0 ;;
-    --*) echo "deck-add-section: unknown option $1" >&2; exit 2 ;;
-    *)   URL="$1"; shift ;;
-  esac
-done
+usage() { sed -n '3,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 json_fail() {
   jq -nc --arg error "$1" '{ok:false, error:$error}' 2>/dev/null \
@@ -48,143 +48,117 @@ json_fail() {
   exit 1
 }
 
-command -v jq >/dev/null || json_fail "jq is required"
-command -v omarchy >/dev/null || json_fail "omarchy is required"
-
-DIR=""
-
-# A catalog entry can name the plugin id even when the plugin is already
-# installed as a bar widget. That is the no-network path.
-if [[ -n $WANT_ID && -f "$PLUGINS/$WANT_ID/manifest.json" ]]; then
-  DIR="$PLUGINS/$WANT_ID"
-fi
-
-if [[ -z $DIR ]]; then
-  [[ -n $URL ]] || json_fail "a git URL is required for a section that is not installed"
-  case "$URL" in
-    https://github.com/*|http://github.com/*|git@github.com:*) ;;
-    *) json_fail "only GitHub URLs are accepted" ;;
+while (($# > 0)); do
+  case "$1" in
+    --path)         WANT_PATH="${2:?--path needs a value}"; shift 2 ;;
+    --section-id)   WANT_SECTION_ID="${2:?--section-id needs a value}"; shift 2 ;;
+    --section-file) WANT_SECTION_FILE="${2:?--section-file needs a value}"; shift 2 ;;
+    --title)        WANT_TITLE="${2:?--title needs a value}"; shift 2 ;;
+    --id)           shift 2 ;;  # accepted from older callers; the plugin id no longer matters
+    -h|--help)      usage; exit 0 ;;
+    --*)            json_fail "unknown option $1" ;;
+    *)              URL="$1"; shift ;;
   esac
+done
 
-  before="$(mktemp)"
-  after="$(mktemp)"
-  trap 'rm -f "$before" "$after"' EXIT
-  list_dirs() {
-    find "$PLUGINS" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null \
-      | grep -v '^\.add\.tmp' | sort
-  }
-  list_dirs > "$before"
+command -v jq >/dev/null || json_fail "jq is required"
+command -v git >/dev/null || json_fail "git is required"
+[[ -n $URL ]] || json_fail "a GitHub URL is required"
 
-  # `omarchy plugin add` exits non-zero for a plugin that is already installed.
-  # That is not an error for this command: the fallback below finds the clone
-  # by its git origin and registers it. The output is kept for the failure
-  # path, where it explains why nothing was installed.
-  ADD_OUT=""
-  ADD_RC=0
-  ADD_OUT="$(omarchy plugin add "$URL" --yes 2>&1)" || ADD_RC=$?
+# https://github.com/o/r(.git)(/tree/<branch>/<path>) or git@github.com:o/r
+u="${URL%/}"
+u="${u#https://github.com/}"; u="${u#http://github.com/}"; u="${u#git@github.com:}"
+[[ $u != "$URL" && $u != "${URL%/}" ]] || json_fail "only GitHub URLs are accepted"
+if [[ $u =~ ^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/tree/[^/]+/(.+)$ ]]; then
+  SLUG="${BASH_REMATCH[1]}"
+  [[ -n $WANT_PATH ]] || WANT_PATH="${BASH_REMATCH[2]}"
+else
+  SLUG="$u"
+fi
+SLUG="${SLUG%.git}"
+[[ $SLUG =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || json_fail "not a GitHub repository: $URL"
+REPO="https://github.com/$SLUG"
 
-  list_dirs > "$after"
-  # `head -1` closes the pipe early; with pipefail that is a 141 exit and
-  # `set -e` would abort the script before the fallback lookup runs.
-  NEW="$(comm -13 "$before" "$after" | grep -v '^\.add\.tmp' | head -1 || true)"
-
-  # Already cloned: find the directory whose origin is this URL. This is the
-  # path taken when someone presses Add for a plugin they installed earlier.
-  if [[ -z $NEW ]]; then
-    for d in "$PLUGINS"/*; do
-      [[ -f "$d/manifest.json" ]] || continue
-      origin="$(git -C "$d" remote get-url origin 2>/dev/null || true)"
-      origin="${origin%.git}"
-      target="${URL%.git}"
-      if [[ -n $origin && "$origin" == "$target" ]]; then
-        NEW="$(basename "$d")"
-        break
-      fi
-    done
-  fi
-
-  if [[ -z $NEW ]]; then
-    json_fail "install failed: $(printf '%s' "$ADD_OUT" | tail -2 | tr '\n' ' ')"
-  fi
-  [[ -f "$PLUGINS/$NEW/manifest.json" ]] \
-    || json_fail "the plugin did not install a manifest"
-  DIR="$PLUGINS/$NEW"
+# The folder inside the repository: relative, no climbing out of the clone.
+SUB="${WANT_PATH#./}"; SUB="${SUB%/}"
+if [[ -n $SUB ]]; then
+  [[ ${SUB:0:1} != / ]] || json_fail "--path must be relative to the repository"
+  case "/$SUB/" in */../*|*/./*) json_fail "--path must be a folder inside the repository" ;; esac
 fi
 
-ID="$(jq -r '.id // empty' "$DIR/manifest.json" 2>/dev/null || true)"
-[[ -n $ID ]] || json_fail "the plugin manifest has no id"
+# Built into Deck: nothing to install.
+if [[ ${SLUG,,} == "$SELF_SLUG" ]]; then
+  sid="${WANT_SECTION_ID:-${SUB##*/}}"
+  if bash "$REGISTRY" | jq -e --arg id "$sid" 'any(.sections[]; .id == $id and .builtin)' >/dev/null; then
+    jq -nc --arg id "$sid" '{ok:true, id:$id, builtin:true, note:"already built into Deck"}'
+    exit 0
+  fi
+  json_fail "Deck has no built-in section named ${sid:-that}"
+fi
 
-TITLE="${WANT_TITLE:-$(jq -r '.name // empty' "$DIR/manifest.json" 2>/dev/null || true)}"
-[[ -n $TITLE ]] || TITLE="$ID"
+# Clone once per repository; a second section from it reuses the clone.
+CLONE="$SOURCES_DIR/$SLUG"
+if [[ -d $CLONE/.git ]]; then
+  origin="$(git -C "$CLONE" remote get-url origin 2>/dev/null || true)"
+  [[ ${origin%.git} == "$REPO" ]] || json_fail "$CLONE is a clone of something else ($origin)"
+else
+  mkdir -p "$(dirname "$CLONE")"
+  out="$(GIT_TERMINAL_PROMPT=0 git clone --quiet -- "$REPO.git" "$CLONE" 2>&1)" || {
+    rm -rf "$CLONE"
+    # A private repository is reachable with the user's gh login.
+    if command -v gh >/dev/null 2>&1 && gh repo clone "$SLUG" "$CLONE" -- --quiet >/dev/null 2>&1; then :
+    else json_fail "could not clone $REPO: $(tail -1 <<< "$out")"; fi
+  }
+fi
+
+DIR="$CLONE${SUB:+/$SUB}"
+[[ -d $DIR ]] || json_fail "$SLUG has no folder ${SUB:-.}"
 
 REL_SECTION="${WANT_SECTION_FILE:-deck/Section.qml}"
-case "$REL_SECTION" in
-  deck/*.qml) ;;
-  *) json_fail "--section-file must be a deck/*.qml path" ;;
-esac
+case "$REL_SECTION" in deck/*.qml) ;; *) json_fail "--section-file must be a deck/*.qml path" ;; esac
 SECTION="$DIR/$REL_SECTION"
-[[ -f $SECTION ]] || json_fail "this plugin has no $REL_SECTION"
+[[ -f $SECTION ]] || json_fail "${SUB:-the repository root} has no $REL_SECTION"
 
-# A second section in the same plugin gets a page beside it, not the plugin's
+# A second section in the same folder gets a page beside it, not the folder's
 # generic deck/Page.qml (which belongs to deck/Section.qml).
-if [[ -n $WANT_SECTION_FILE ]]; then
-  PAGE="${SECTION%.qml}Page.qml"
-  [[ -f $PAGE ]] || PAGE=""
-else
-  PAGE="$DIR/deck/Page.qml"
-  [[ -f $PAGE ]] || PAGE=""
-fi
+if [[ -n $WANT_SECTION_FILE ]]; then PAGE="${SECTION%.qml}Page.qml"; else PAGE="$DIR/deck/Page.qml"; fi
+[[ -f $PAGE ]] || PAGE=""
 
-PAGE_ARG=""
-[[ -n $PAGE ]] && PAGE_ARG="$PAGE"
+NAME_FROM_DIR="${SUB##*/}"
+[[ -n $NAME_FROM_DIR ]] || { NAME_FROM_DIR="${SLUG#*/}"; NAME_FROM_DIR="${NAME_FROM_DIR#omarchy-}"; NAME_FROM_DIR="${NAME_FROM_DIR#deck-}"; }
+TITLE="$WANT_TITLE"
+[[ -n $TITLE || ! -f $DIR/manifest.json ]] || TITLE="$(jq -r '.name // empty' "$DIR/manifest.json" 2>/dev/null || true)"
 
-# Build from the user registry when it exists, otherwise from the bundle's, so
-# adding the first custom section does not drop everything already installed.
 tmp="$(mktemp)"
 trap 'rm -f "$tmp" "$tmp.new"' EXIT
-if [[ -f $USER_REG ]]; then
-  cp "$USER_REG" "$tmp"
-elif [[ -f $BUNDLED ]]; then
-  cp "$BUNDLED" "$tmp"
-else
-  printf '{"sections":[]}\n' > "$tmp"
-fi
+if [[ -f $USER_REG ]]; then cp "$USER_REG" "$tmp"; else printf '{"sections":[]}\n' > "$tmp"; fi
+jq -e . "$tmp" >/dev/null 2>&1 || json_fail "~/.config/deck/sections.json is not valid JSON"
 
-jq -e . "$tmp" >/dev/null 2>&1 || json_fail "the registry is not valid JSON"
+# Re-adding the same section updates its entry in place.
+EXISTING_ID="$(jq -r --arg file "$SECTION" '[.sections[] | select(.file == $file) | .id] | first // empty' "$tmp")"
+ENTRY_ID="${EXISTING_ID:-${WANT_SECTION_ID:-$NAME_FROM_DIR}}"
 
-# The registry keys entries by a short section id ("audio"), not by the
-# plugin id ("mutex-solutions.audio"). Reuse the id of an entry that already
-# points at this section file, so re-adding the same plugin updates in place.
-EXISTING_ID="$(jq -r --arg file "$SECTION" \
-  '[.sections[] | select(.file == $file) | .id] | first // empty' "$tmp")"
-ENTRY_ID="${EXISTING_ID:-${WANT_SECTION_ID:-$(printf '%s' "$ID" | awk -F. '{print $NF}')}}"
+# Never shadow a built-in or a different section: fall back to owner.id.
+taken="$(bash "$REGISTRY" | jq -r --arg id "$ENTRY_ID" --arg file "$SECTION" \
+  '[.sections[] | select(.id == $id and .file != $file)] | length')"
+[[ $taken == 0 ]] || ENTRY_ID="${SLUG%%/*}.$ENTRY_ID"
+[[ -n $TITLE ]] || TITLE="$ENTRY_ID"
 
-# A different section may already own that short id. Keep the full plugin id
-# rather than replacing an unrelated control.
-OWNER="$(jq -r --arg sid "$ENTRY_ID" --arg file "$SECTION" \
-  '[.sections[] | select(.id == $sid and .file != $file) | .file] | first // empty' "$tmp")"
-if [[ -n $OWNER ]]; then
-  ENTRY_ID="$ID"
-fi
-
-jq --arg id "$ENTRY_ID" --arg title "$TITLE" --arg file "$SECTION" --arg page "$PAGE_ARG" '
+jq --arg id "$ENTRY_ID" --arg title "$TITLE" --arg file "$SECTION" --arg page "$PAGE" \
+   --arg repo "$REPO" --arg path "$SUB" '
   (.sections // []) as $sections
   | ($sections | map(select(.id == $id or .file == $file)) | first) as $old
-  | (($old // {}) + { id: $id, title: $title, file: $file }
+  | (($old // {}) + { id: $id, title: $title, file: $file, repo: $repo, path: $path }
      + (if $page == "" then {} else { page: $page } end)
      + { span: (($old.span) // 2), rows: (($old.rows) // 1) }) as $entry
-  # Replace in place when the section is already registered; appending would
-  # silently reorder the grid every time a user re-added something.
-  | .sections = (if $old then
-      ($sections | map(if (.id == $id or .file == $file) then $entry else . end))
-    else
-      ($sections + [$entry])
-    end)
+  | .sections = (if $old
+      then ($sections | map(if (.id == $id or .file == $file) then $entry else . end))
+      else ($sections + [$entry]) end)
 ' "$tmp" > "$tmp.new" || json_fail "the registry could not be written"
 
 mkdir -p "$(dirname "$USER_REG")"
 mv "$tmp.new" "$USER_REG"
 
-jq -nc --arg id "$ENTRY_ID" --arg pluginId "$ID" --arg title "$TITLE" \
-  --arg file "$SECTION" --arg page "$PAGE_ARG" \
-  '{ok:true, id:$id, pluginId:$pluginId, title:$title, file:$file, page:$page}'
+jq -nc --arg id "$ENTRY_ID" --arg title "$TITLE" --arg file "$SECTION" --arg page "$PAGE" \
+  --arg repo "$REPO" --arg path "$SUB" \
+  '{ok:true, id:$id, title:$title, file:$file, page:$page, repo:$repo, path:$path}'

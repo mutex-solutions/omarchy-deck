@@ -28,10 +28,13 @@ fail() { jq -nc --arg error "$1" '{ok:false,error:$error}' 2>/dev/null \
 
 command -v jq >/dev/null || fail "jq is required"
 
+# The merged registry (built-in + added), written to a temp file so jq can
+# read it like the files it replaces.
+REG_TMP="$(mktemp)"
+trap 'rm -f "$REG_TMP"' EXIT
 registry() {
-  if [[ -f $USER_REG ]]; then printf '%s\n' "$USER_REG"
-  elif [[ -f $BUNDLED ]]; then printf '%s\n' "$BUNDLED"
-  fi
+  bash "$SCRIPT_DIR/deck-registry" > "$REG_TMP" 2>/dev/null || return 0
+  printf '%s\n' "$REG_TMP"
 }
 
 ENTRIES='{}'
@@ -64,26 +67,32 @@ case "$cmd" in
       | .[]
       | [.id, (.title // .id), .file, ._span, ._rows,
           (($entries[.id].col) // "" | tostring),
-          (($entries[.id].row) // "" | tostring)] | @tsv' "$REG")"
+          (($entries[.id].row) // "" | tostring),
+          (.builtin | tostring), (.repo // ""), (.path // "")] | join("\u001f")' "$REG")"
 
     tmp="$(mktemp)"
-    trap 'rm -f "$tmp" "$tmp.new"' EXIT
-    while IFS=$'\t' read -r id title file span rows col row; do
+    trap 'rm -f "$tmp" "$tmp.new" "$REG_TMP"' EXIT
+    while IFS=$'\x1f' read -r id title file span rows col row builtin repo sub; do
       [[ -n $id ]] || continue
       dir="$(dirname "$(dirname "$file")")"
       plugin_id=""
-      repo=""
-      if [[ -f "$dir/manifest.json" ]]; then
+      if [[ $builtin == true ]]; then
+        repo=""; sub=""
+      elif [[ -z $repo && -f "$dir/manifest.json" ]]; then
+        # Added as an Omarchy plugin, before sections had repo + path.
         plugin_id="$(jq -r '.id // empty' "$dir/manifest.json" 2>/dev/null || true)"
         repo="$(git -C "$dir" remote get-url origin 2>/dev/null || true)"
         repo="${repo%.git}"
       fi
       rel="${file#"$dir"/}"
       jq -nc --arg id "$id" --arg title "$title" --arg pluginId "$plugin_id" \
-        --arg repo "$repo" --arg sectionFile "$rel" --argjson span "$span" --argjson rows "$rows" \
-        --arg col "$col" --arg row "$row" \
-        '{id:$id, title:$title, pluginId:$pluginId, repo:$repo,
-          sectionFile:$sectionFile, span:$span, rows:$rows}
+        --arg repo "$repo" --arg path "$sub" --arg sectionFile "$rel" --argjson span "$span" --argjson rows "$rows" \
+        --arg col "$col" --arg row "$row" --argjson builtin "$builtin" \
+        '{id:$id, title:$title}
+         + (if $builtin then {builtin:true} else {repo:$repo}
+              + (if $path == "" then {} else {path:$path} end)
+              + (if $pluginId == "" then {} else {pluginId:$pluginId} end) end)
+         + {sectionFile:$sectionFile, span:$span, rows:$rows}
          + (if $col == "" then {} else {col: ($col | tonumber)} end)
          + (if $row == "" then {} else {row: ($row | tonumber)} end)' \
         >> "$tmp"
@@ -122,8 +131,8 @@ case "$cmd" in
       row="$(jq -c --argjson i "$i" '.sections[$i]' "$IN")"
       id="$(jq -r '.id // empty' <<< "$row")"
       title="$(jq -r '.title // .id // empty' <<< "$row")"
-      plugin_id="$(jq -r '.pluginId // empty' <<< "$row")"
       repo="$(jq -r '.repo // empty' <<< "$row")"
+      sub="$(jq -r '.path // empty' <<< "$row")"
       span="$(jq -r '.span // 2' <<< "$row")"
       rows="$(jq -r '.rows // 1' <<< "$row")"
       section_file="$(jq -r '.sectionFile // "deck/Section.qml"' <<< "$row")"
@@ -135,7 +144,7 @@ case "$cmd" in
       if [[ $known == 0 ]]; then
         [[ -n $repo ]] || { missing="$(jq -c --arg id "$id" '. + [$id]' <<< "$missing")"; continue; }
         [[ -x $ADD ]] || fail "deck-add-section is missing"
-        if ! RES="$("$ADD" --id "$plugin_id" --section-id "$id" --title "$title" \
+        if ! RES="$("$ADD" --section-id "$id" --title "$title" ${sub:+--path "$sub"} \
              --section-file "$section_file" "$repo" 2>/dev/null)" \
            || [[ "$(jq -r '.ok // false' <<< "$RES" 2>/dev/null)" != true ]]; then
           missing="$(jq -c --arg id "$id" '. + [$id]' <<< "$missing")"
@@ -169,7 +178,7 @@ case "$cmd" in
 
     mkdir -p "$(dirname "$LAYOUT")"
     tmp="$(mktemp)"
-    trap 'rm -f "$tmp"' EXIT
+    trap 'rm -f "$tmp" "$REG_TMP"' EXIT
     extra="$(jq -r '.extraRows // 0' "$IN" 2>/dev/null || echo 0)"
     jq -n --argjson order "$full_order" --argjson entries "$ENTRIES_NEW" \
       --argjson extraRows "$extra" \

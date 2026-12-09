@@ -5,10 +5,12 @@
 #
 #   deck-sections list                     installed sections and their versions
 #   deck-sections check                    list, plus the latest version of each
-#   deck-sections update <plugin-id>       omarchy plugin update (refuses a dirty clone)
+#   deck-sections update <id>              update a section (a built-in updates Deck)
 #   deck-sections remove <id> [--uninstall]
-#                                          take a section off the deck; with
-#                                          --uninstall also delete its plugin
+#                                          take an added section off the deck; with
+#                                          --uninstall also delete its clone
+#   deck-sections migrate                  retire the per-section plugins that came
+#                                          before the sections were built in
 #   deck-sections sources                  where extra catalogs come from
 #   deck-sections source-add <github-url|json-url> [name]
 #   deck-sections source-remove <id>
@@ -16,22 +18,34 @@
 #
 # One JSON object on stdout, always. Exit 0 only when the action happened.
 #
-# A "source" is a catalog: a JSON file shaped like Deck's catalog.json
-# ({"sections":[{id, title, repo, ...}]}), given either directly as a URL or as a
-# GitHub repository that has catalog.json at its root. The bundled catalog is
-# always present and cannot be removed.
+# Three kinds of section:
+#   built in   a folder of this repository, listed in its sections.json; it has
+#              Deck's version and is updated with Deck
+#   source     added from a repository (repo + path), cloned under
+#              ~/.local/share/deck/sources; updated with git pull
+#   plugin     added before sources existed: an installed Omarchy plugin
+#
+# A "source" catalog is a JSON file shaped like Deck's catalog.json
+# ({"sections":[{id, title, repo, path, ...}]}), given either directly as a URL
+# or as a GitHub repository with catalog.json at its root.
 
 set -uo pipefail
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 PLUGINS="$CONFIG/omarchy/plugins"
 USER_REG="$CONFIG/deck/sections.json"
 SOURCES="$CONFIG/deck/section-sources.json"
 EXTRA="$CONFIG/deck/catalog-extra.json"
 LAYOUT="$CONFIG/deck/layout.json"
+CLONES="$DATA/deck/sources"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-BUNDLED="$SCRIPT_DIR/../sections.json"
+DECK_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+REGISTRY="$SCRIPT_DIR/deck-registry"
 SELF_ID="mutex-solutions.deck"
+
+# The repositories each built-in section used to be, as installed plugins.
+LEGACY_IDS=(audio battery bluetooth calendar connectivity display lid-awake nightlight sessions tailscale wifi)
 
 fail() {
   jq -nc --arg error "$1" '{ok:false,error:$error}' 2>/dev/null \
@@ -41,11 +55,6 @@ fail() {
 
 command -v jq >/dev/null || fail "jq is required"
 
-registry_file() {
-  if [[ -f $USER_REG ]]; then printf '%s\n' "$USER_REG"
-  elif [[ -f $BUNDLED ]]; then printf '%s\n' "$BUNDLED"; fi
-}
-
 # https://github.com/o/r(.git) or git@github.com:o/r -> o/r
 slug_of() {
   local u="$1"
@@ -54,17 +63,18 @@ slug_of() {
   [[ $u =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] && printf '%s\n' "$u"
 }
 
-# Latest version of a plugin repo: the manifest on its default branch. `gh`
-# reads private repositories with the user's login; plain raw URLs do for public.
+# Latest version in a repository: the manifest at <path> on its default branch.
+# `gh` reads private repositories with the user's login; raw URLs do for public.
 remote_version() {
-  local slug="$1" v=""
+  local slug="$1" sub="${2:-}" v="" f
+  f="${sub:+$sub/}manifest.json"
   if command -v gh >/dev/null 2>&1; then
-    v="$(timeout 20 gh api "repos/$slug/contents/manifest.json" -q .content 2>/dev/null \
+    v="$(timeout 20 gh api "repos/$slug/contents/$f" -q .content 2>/dev/null \
       | base64 -d 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)"
   fi
   if [[ -z $v ]]; then
     for b in main master; do
-      v="$(curl -fsL --max-time 15 "https://raw.githubusercontent.com/$slug/$b/manifest.json" 2>/dev/null \
+      v="$(curl -fsL --max-time 15 "https://raw.githubusercontent.com/$slug/$b/$f" 2>/dev/null \
         | jq -r '.version // empty' 2>/dev/null || true)"
       [[ -n $v ]] && break
     done
@@ -76,28 +86,46 @@ newer() { # newer A B: is A newer than B
   [[ $1 != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" == "$1" ]]
 }
 
+dirty_of() { [[ -n $(git -C "$1" status --porcelain 2>/dev/null) ]] && echo true || echo false; }
+
 # One JSON line per registered section.
 installed_rows() {
-  local reg; reg="$(registry_file)"
-  [[ -n $reg ]] || return 0
-  jq -r '.sections[] | [.id, (.title // .id), .file] | @tsv' "$reg" | while IFS=$'\t' read -r id title file; do
-    local dir="" pid="" ver="" repo="" dirty=false
-    if [[ $file == "$PLUGINS"/* ]]; then
-      dir="${file#"$PLUGINS"/}"; dir="${dir%%/*}"
-    elif [[ $file != /* ]]; then
-      dir="$(basename "$(cd "$SCRIPT_DIR/.." && pwd)")"
+  local deck_ver deck_repo deck_dirty
+  deck_ver="$(jq -r '.version // empty' "$DECK_DIR/manifest.json" 2>/dev/null)"
+  deck_repo="$(git -C "$DECK_DIR" remote get-url origin 2>/dev/null || true)"; deck_repo="${deck_repo%.git}"
+  deck_dirty="$(dirty_of "$DECK_DIR")"
+  bash "$REGISTRY" | jq -c '.sections[]' | while read -r e; do
+    local id title file builtin repo sub kind="local" ver="" pid="" dir="" dirty=false slug=""
+    id="$(jq -r .id <<< "$e")"; title="$(jq -r '.title // .id' <<< "$e")"
+    file="$(jq -r .file <<< "$e")"; builtin="$(jq -r .builtin <<< "$e")"
+    repo="$(jq -r '.repo // empty' <<< "$e")"; sub="$(jq -r '.path // empty' <<< "$e")"
+    if [[ $builtin == true ]]; then
+      kind="builtin"; ver="$deck_ver"; pid="$SELF_ID"; repo="$deck_repo"; dirty="$deck_dirty"; dir="$DECK_DIR"
+    elif [[ -n $repo && $file == "$CLONES"/* ]]; then
+      kind="source"; slug="$(slug_of "$repo" || true)"; dir="$CLONES/$slug"
+      if [[ -f $dir/${sub:+$sub/}manifest.json ]]; then
+        ver="$(jq -r '.version // empty' "$dir/${sub:+$sub/}manifest.json")"
+      else
+        ver="$(git -C "$dir" rev-parse --short HEAD 2>/dev/null || true)"
+      fi
+      dirty="$(dirty_of "$dir")"
+    elif [[ $file == "$PLUGINS"/* ]]; then
+      kind="plugin"; dir="${file#"$PLUGINS"/}"; dir="$PLUGINS/${dir%%/*}"
+      if [[ -f $dir/manifest.json ]]; then
+        pid="$(jq -r '.id // empty' "$dir/manifest.json")"; ver="$(jq -r '.version // empty' "$dir/manifest.json")"
+        repo="$(git -C "$dir" remote get-url origin 2>/dev/null || true)"; repo="${repo%.git}"
+        dirty="$(dirty_of "$dir")"
+      fi
     fi
-    if [[ -n $dir && -f $PLUGINS/$dir/manifest.json ]]; then
-      pid="$(jq -r '.id // empty' "$PLUGINS/$dir/manifest.json")"
-      ver="$(jq -r '.version // empty' "$PLUGINS/$dir/manifest.json")"
-      repo="$(git -C "$PLUGINS/$dir" remote get-url origin 2>/dev/null || true)"
-      [[ -n $(git -C "$PLUGINS/$dir" status --porcelain 2>/dev/null) ]] && dirty=true
-    fi
-    jq -nc --arg id "$id" --arg title "$title" --arg pid "$pid" --arg ver "$ver" \
-      --arg repo "$repo" --arg slug "$(slug_of "$repo" || true)" --argjson dirty "$dirty" \
-      '{id:$id, title:$title, pluginId:$pid, version:$ver, repo:$repo, slug:$slug, dirty:$dirty}'
+    [[ -n $slug ]] || slug="$(slug_of "$repo" || true)"
+    jq -nc --arg id "$id" --arg title "$title" --arg kind "$kind" --arg pid "$pid" --arg ver "$ver" \
+      --arg repo "$repo" --arg slug "$slug" --arg path "$sub" --arg dir "$dir" --argjson dirty "$dirty" \
+      '{id:$id, title:$title, kind:$kind, builtin:($kind == "builtin"), pluginId:$pid, version:$ver,
+        repo:$repo, slug:$slug, path:$path, dir:$dir, dirty:$dirty}'
   done
 }
+
+row_for() { installed_rows | jq -c --arg k "$1" 'select(.id == $k or (.pluginId == $k and $k != ""))' | head -1; }
 
 case "${1:-}" in
   list)
@@ -105,66 +133,142 @@ case "${1:-}" in
 
   check)
     rows="$(installed_rows | jq -sc .)"
-    out="[]"
-    n="$(jq 'length' <<< "$rows")"
     tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-    # Several sections share a repo only by mistake, but each needs its own
-    # network call: run them side by side so ten sections cost one timeout.
-    for ((i = 0; i < n; i++)); do
+    # One network call per distinct source: every built-in shares Deck's.
+    keys="$(jq -r '.[] | [.kind, .slug, .path, .dir] | join("\u001f")' <<< "$rows" | sort -u)"
+    i=0
+    while IFS=$'\x1f' read -r kind slug sub dir; do
+      [[ -n $kind ]] || continue
+      i=$((i + 1))
       (
-        slug="$(jq -r ".[$i].slug" <<< "$rows")"
-        ver="$(jq -r ".[$i].version" <<< "$rows")"
-        latest=""; state="local"
+        latest=""
         if [[ -n $slug ]]; then
-          latest="$(remote_version "$slug")"
-          if [[ -z $latest ]]; then state="unknown"
-          elif newer "$latest" "$ver"; then state="update"
-          elif [[ $latest == "$ver" ]]; then state="latest"
-          else state="ahead"; fi
+          case "$kind" in
+            builtin) latest="$(remote_version "$slug")" ;;
+            plugin)  latest="$(remote_version "$slug")" ;;
+            source)
+              if [[ -f $dir/${sub:+$sub/}manifest.json ]]; then latest="$(remote_version "$slug" "$sub")"
+              else
+                h="$(timeout 20 git -C "$dir" ls-remote origin HEAD 2>/dev/null | cut -c1-7)"
+                [[ -n $h ]] && latest="$h"
+              fi ;;
+          esac
         fi
-        jq -c ".[$i] + {latest:\$l, state:\$s}" --arg l "$latest" --arg s "$state" <<< "$rows" > "$tmp/$i.json"
+        jq -nc --arg kind "$kind" --arg slug "$slug" --arg path "$sub" --arg latest "$latest" \
+          '{kind:$kind, slug:$slug, path:$path, latest:$latest}' > "$tmp/$i.json"
       ) &
-    done
+    done <<< "$keys"
     wait
-    for ((i = 0; i < n; i++)); do cat "$tmp/$i.json"; done | jq -sc '{ok:true, sections:.}' ;;
+    found="$(cat "$tmp"/*.json 2>/dev/null | jq -sc . || echo '[]')"
+    jq -c '.[]' <<< "$rows" | while read -r r; do
+      latest="$(jq -r --argjson r "$r" '[.[] | select(.kind == $r.kind and .slug == $r.slug and .path == $r.path)][0].latest // ""' <<< "$found")"
+      ver="$(jq -r .version <<< "$r")"; slug="$(jq -r .slug <<< "$r")"; kind="$(jq -r .kind <<< "$r")"
+      if [[ -z $slug ]]; then state="local"
+      elif [[ -z $latest ]]; then state="unknown"
+      elif [[ $latest == "$ver" ]]; then state="latest"
+      elif [[ $kind == source && ! $latest =~ \. ]]; then state="update"   # commit ids: any difference
+      elif newer "$latest" "$ver"; then state="update"
+      else state="ahead"; fi
+      jq -c --arg l "$latest" --arg s "$state" '. + {latest:$l, state:$s}' <<< "$r"
+    done | jq -sc '{ok:true, sections:.}' ;;
 
   update)
-    pid="${2:-}"; [[ -n $pid ]] || fail "usage: deck-sections update <plugin-id>"
-    installed_rows | jq -e --arg p "$pid" 'select(.pluginId == $p)' >/dev/null \
-      || fail "$pid is not an installed section"
-    pdir="$(grep -l "\"id\": *\"$pid\"" "$PLUGINS"/*/manifest.json 2>/dev/null | head -1)"; pdir="$(dirname "${pdir:-/nonexistent}")"
-    [[ -d $pdir/.git ]] || fail "$pid is not a git clone, so it cannot be updated"
-    [[ -z $(git -C "$pdir" status --porcelain 2>/dev/null) ]] \
-      || fail "$pid has local changes; commit or discard them first"
-    out="$(omarchy plugin update "$pid" --yes 2>&1)" || fail "update failed: $(tail -2 <<< "$out" | tr '\n' ' ')"
-    jq -nc --arg id "$pid" --arg version "$(jq -r .version "$pdir/manifest.json")" \
-      '{ok:true, updated:$id, version:$version, restart:true}' ;;
+    key="${2:-}"; [[ -n $key ]] || fail "usage: deck-sections update <id>"
+    row="$(row_for "$key")"; [[ -n $row ]] || fail "$key is not an installed section"
+    kind="$(jq -r .kind <<< "$row")"; dir="$(jq -r .dir <<< "$row")"; id="$(jq -r .id <<< "$row")"
+    [[ -d $dir/.git ]] || fail "$id is not a git clone, so it cannot be updated"
+    [[ $(dirty_of "$dir") == false ]] || fail "$dir has local changes; commit or discard them first"
+    case "$kind" in
+      builtin)
+        out="$(omarchy plugin update "$SELF_ID" --yes 2>&1)" || fail "update failed: $(tail -2 <<< "$out" | tr '\n' ' ')"
+        ver="$(jq -r .version "$DECK_DIR/manifest.json")" ;;
+      source)
+        out="$(GIT_TERMINAL_PROMPT=0 git -C "$dir" pull --ff-only --quiet 2>&1)" || fail "update failed: $(tail -2 <<< "$out" | tr '\n' ' ')"
+        ver="$(git -C "$dir" rev-parse --short HEAD)" ;;
+      plugin)
+        pid="$(jq -r .pluginId <<< "$row")"
+        out="$(omarchy plugin update "$pid" --yes 2>&1)" || fail "update failed: $(tail -2 <<< "$out" | tr '\n' ' ')"
+        ver="$(jq -r .version "$dir/manifest.json")" ;;
+      *) fail "$id has no repository to update from" ;;
+    esac
+    jq -nc --arg id "$id" --arg version "$ver" '{ok:true, updated:$id, version:$version, restart:true}' ;;
 
   remove)
     id="${2:-}"; [[ -n $id ]] || fail "usage: deck-sections remove <id> [--uninstall]"
-    reg="$(registry_file)"; [[ -n $reg ]] || fail "no section registry"
-    jq -e --arg id "$id" 'any(.sections[]; .id == $id)' "$reg" >/dev/null || fail "no section named $id"
-    pid="$(installed_rows | jq -r --arg id "$id" 'select(.id == $id) | .pluginId' | head -1)"
-    [[ $pid != "$SELF_ID" ]] || fail "Deck cannot remove itself"
-    mkdir -p "$(dirname "$USER_REG")"
+    row="$(row_for "$id")"; [[ -n $row ]] || fail "no section named $id"
+    [[ $(jq -r .builtin <<< "$row") != true ]] \
+      || fail "$id is built into Deck; take it off the grid with × in Edit instead"
+    [[ -f $USER_REG ]] || fail "no added sections"
     tmp="$(mktemp)"
-    jq --arg id "$id" '.sections |= map(select(.id != $id))' "$reg" > "$tmp" \
+    jq --arg id "$id" '.sections |= map(select(.id != $id))' "$USER_REG" > "$tmp" \
       && jq -e . "$tmp" >/dev/null && mv "$tmp" "$USER_REG" || { rm -f "$tmp"; fail "the registry could not be written"; }
     if [[ -f $LAYOUT ]]; then
       tmp="$(mktemp)"
       jq --arg id "$id" 'del(.entries[$id]) | .order = ((.order // []) - [$id])' "$LAYOUT" > "$tmp" \
         && jq -e . "$tmp" >/dev/null && mv "$tmp" "$LAYOUT" || rm -f "$tmp"
     fi
-    if [[ ${3:-} == --uninstall && -n $pid ]]; then
-      omarchy plugin remove "$pid" --yes >/dev/null 2>&1 || fail "removed from the deck, but the plugin could not be uninstalled"
+    if [[ ${3:-} == --uninstall ]]; then
+      kind="$(jq -r .kind <<< "$row")"; dir="$(jq -r .dir <<< "$row")"
+      if [[ $kind == source && $dir == "$CLONES"/* ]]; then
+        # A clone can hold several sections; keep it while another one uses it.
+        bash "$REGISTRY" | jq -e --arg d "$dir/" 'any(.sections[]; .file | startswith($d))' >/dev/null \
+          || rm -rf -- "$dir"
+      elif [[ $kind == plugin ]]; then
+        pid="$(jq -r .pluginId <<< "$row")"
+        omarchy plugin remove "$pid" --yes >/dev/null 2>&1 || fail "removed from the deck, but the plugin could not be uninstalled"
+      fi
     fi
     jq -nc --arg id "$id" '{ok:true, removed:$id}' ;;
+
+  migrate)
+    # 1. Entries an older installer wrote for sections that are now built in.
+    #    The built-in wins anyway; drop them, and keep what they said about
+    #    the grid (shown or hidden) in layout.json so the deck looks the same.
+    dropped='[]'
+    if [[ -f $USER_REG ]]; then
+      bundled="$(jq -c '.sections' "$DECK_DIR/sections.json")"
+      dropped="$(jq -c --argjson b "$bundled" '[.sections[] | select(.id as $id | any($b[]; .id == $id))
+        | {id, hidden: (.hidden == true)}]' "$USER_REG")"
+      if [[ $(jq length <<< "$dropped") -gt 0 ]]; then
+        mkdir -p "$(dirname "$LAYOUT")"
+        [[ -f $LAYOUT ]] || echo '{"version":1,"order":[],"entries":{}}' > "$LAYOUT"
+        tmp="$(mktemp)"
+        jq --argjson d "$dropped" --argjson b "$bundled" '
+          reduce $d[] as $e (.;
+            ($b[] | select(.id == $e.id) | (.hidden == true)) as $default
+            | if ($e.hidden != $default) and ((.entries[$e.id].shown) == null)
+              then .entries[$e.id] = ((.entries[$e.id] // {}) + {shown: ($e.hidden | not)})
+              else . end)' "$LAYOUT" > "$tmp" && jq -e . "$tmp" >/dev/null && mv "$tmp" "$LAYOUT" || rm -f "$tmp"
+        tmp="$(mktemp)"
+        jq --argjson b "$bundled" '.sections |= map(select(.id as $id | any($b[]; .id == $id) | not))' "$USER_REG" > "$tmp" \
+          && jq -e . "$tmp" >/dev/null && mv "$tmp" "$USER_REG" || rm -f "$tmp"
+        # Nothing left that was added by hand: the file has no reason to exist.
+        [[ $(jq '.sections | length' "$USER_REG") == 0 ]] && rm -f "$USER_REG"
+      fi
+    fi
+    # 2. The per-section plugins themselves. A clone with local changes is kept.
+    removed='[]'; kept='[]'
+    for s in "${LEGACY_IDS[@]}"; do
+      pid="mutex-solutions.$s"
+      [[ -d $PLUGINS/$pid ]] || continue
+      if [[ $(dirty_of "$PLUGINS/$pid") == true ]]; then
+        kept="$(jq -c --arg p "$pid" '. + [$p]' <<< "$kept")"; continue
+      fi
+      omarchy plugin disable "$pid" >/dev/null 2>&1 || true
+      if omarchy plugin remove "$pid" --yes >/dev/null 2>&1 || { rm -rf -- "${PLUGINS:?}/$pid"; [[ ! -e $PLUGINS/$pid ]]; }; then
+        removed="$(jq -c --arg p "$pid" '. + [$p]' <<< "$removed")"
+      else
+        kept="$(jq -c --arg p "$pid" '. + [$p]' <<< "$kept")"
+      fi
+    done
+    jq -nc --argjson d "$dropped" --argjson r "$removed" --argjson k "$kept" \
+      '{ok:true, registryEntriesRetired:($d | map(.id)), pluginsRemoved:$r, pluginsKept:$k, restart:true}' ;;
 
   sources|source-add|source-remove|sync)
     [[ -s $SOURCES ]] && jq -e 'type=="array"' "$SOURCES" >/dev/null 2>&1 || {
       mkdir -p "$(dirname "$SOURCES")"; echo '[]' > "$SOURCES"; }
     list_sources() {
-      jq -c '{ok:true, sources: ([{id:"bundled", name:"Bundled catalog", target:"built in", builtin:true}] + .)}' "$SOURCES"
+      jq -c '{ok:true, sources: ([{id:"bundled", name:"Built into Deck", target:"built in", builtin:true}] + .)}' "$SOURCES"
     }
     case "$1" in
       sources) list_sources ;;
@@ -211,5 +315,5 @@ case "${1:-}" in
         jq -nc --argjson n "$(jq 'length' <<< "$acc")" '{ok:true, entries:$n}' ;;
     esac ;;
 
-  *) fail "usage: deck-sections list|check|update|remove|sources|source-add|source-remove|sync" ;;
+  *) fail "usage: deck-sections list|check|update|remove|migrate|sources|source-add|source-remove|sync" ;;
 esac

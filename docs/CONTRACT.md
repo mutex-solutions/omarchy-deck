@@ -17,17 +17,25 @@ never imports a system service. Everything it knows comes from the section.
 
 ## The registry
 
-`sections.json`, at the plugin root:
+`sections.json`:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `id` | string | required | unique within Deck; also the name used by the `toggleSection` IPC call |
 | `title` | string | `id` | the page header |
-| `file` | string | required | section component; relative to Deck's plugin root, or absolute to load it from another installed plugin |
+| `file` | string | required | section component; relative to Deck's root, or absolute for an added section |
 | `page` | string | none | detail page, same path rules; omit for no page |
 | `span` | `1`, `2` or `4` | `2` | grid units across: 1 is a square and renders icon-only, 2 is half width, 4 is a full row |
 | `rows` | `1` or `2` | `1` | grid units tall; 2 makes the 2x2 cluster tile |
 | `hidden` | bool | `false` | leave it out of the grid |
+| `icon`, `description` | string | none | shown on the Add page before the section has loaded |
+| `repo`, `path` | string | none | added sections only: the GitHub repository and the folder in it, for Update and layout export |
+
+Two files carry this shape. `sections.json` in Deck's root lists the sections
+built into Deck, with paths relative to that root. `~/.config/deck/sections.json`
+lists the sections added on top, with absolute paths into their clones under
+`~/.local/share/deck/sources/`. Deck merges them, and a built-in id always wins
+over an added one with the same id.
 
 The registry is explicit. Nothing is scanned, so a half-written section cannot
 appear in the panel.
@@ -178,7 +186,7 @@ Rules that carry across every page:
 ## Minimal example
 
 ```qml
-// sections/example.qml
+// sections/example/deck/Section.qml
 import QtQuick
 
 Item {
@@ -196,5 +204,5 @@ Registered in `sections.json`:
 
 ```json
 { "id": "example", "title": "Example",
-  "file": "sections/example.qml", "page": "sections/example-page.qml", "span": 4 }
+  "file": "sections/example/deck/Section.qml", "page": "sections/example/deck/Page.qml", "span": 4 }
 ```

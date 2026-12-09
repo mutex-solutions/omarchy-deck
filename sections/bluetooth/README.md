@@ -1,33 +1,12 @@
 # Bluetooth
 
-Bluetooth state, devices and pairing for Omarchy. A bar widget, or a section
-inside [Deck](https://github.com/mutex-solutions/omarchy-deck).
+Bluetooth state, devices and pairing for Omarchy. A section of [Deck](../../README.md).
 
-## Standalone
+## In Deck
 
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-bluetooth --enable
-```
-
-Click the Bluetooth icon: My Devices and Nearby Devices, with the connected
-device named, its battery shown, and an explicit Connect action on a device you
-have not paired with.
-
-## Inside Deck
-
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-bluetooth
-```
-
-Then add the section to Deck's registry:
-
-```json
-{ "id": "bluetooth", "title": "Bluetooth",
-  "file": "/home/YOU/.config/omarchy/plugins/mutex-solutions.bluetooth/deck/Section.qml",
-  "page": "/home/YOU/.config/omarchy/plugins/mutex-solutions.bluetooth/deck/Page.qml" }
-```
-
-`install-bundle.sh` in the Deck repo does this for every section at once.
+Built into [Deck](../../README.md): installing Deck installs this section, and
+it lives in `sections/bluetooth/`. If it is not on the grid, press **Edit → + Add**
+and pick Bluetooth.
 
 ## How it is built
 
@@ -36,7 +15,6 @@ Then add the section to Deck's registry:
 | `State.qml` | adapter state, device groups, connect and pair |
 | `deck/Section.qml` | the five members Deck reads |
 | `deck/Page.qml` | the panel content |
-| `Panel.qml` | the standalone bar widget and its popup |
 
 Device state comes from Quickshell's `Bluetooth` service. Power and device
 actions go through Omarchy's own helpers, `omarchy-bluetooth-power` and
@@ -52,4 +30,4 @@ Omarchy 4.x with BlueZ.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, as Deck.

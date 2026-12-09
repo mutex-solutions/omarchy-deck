@@ -1,38 +1,12 @@
 # Audio
 
-Volume, mute and output selection for Omarchy. Works two ways: as a bar widget,
-or as a section inside [Deck](https://github.com/mutex-solutions/omarchy-deck).
+Volume, mute and output selection for Omarchy. A section of [Deck](../../README.md).
 
-## Standalone
+## In Deck
 
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-audio --enable
-```
-
-Click the speaker icon to open the panel: the output and input each have a
-device drop-down with their volume under it (the microphone also shows its live
-level), then **Apps** (every playing app with its own volume) and **Rate &
-codec** (the sample rate or Bluetooth codec in use) as sections that fold away,
-and an **Equalizer** row that opens the equalizer as its own view.
-
-## Inside Deck
-
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-audio
-```
-
-Then add the section to Deck's registry:
-
-```json
-{ "id": "audio", "title": "Audio",
-  "file": "/home/YOU/.config/omarchy/plugins/mutex-solutions.audio/deck/Section.qml",
-  "page": "/home/YOU/.config/omarchy/plugins/mutex-solutions.audio/deck/Page.qml" }
-```
-
-`install-bundle.sh` in the Deck repo does this for every section at once.
-
-Inside Deck the tile toggles mute on click and opens the page on hold. As a
-standalone widget, click opens the page directly.
+Built into [Deck](../../README.md): installing Deck installs this section, and
+it lives in `sections/audio/`. If it is not on the grid, press **Edit → + Add**
+and pick Audio.
 
 ## Headphone EQ
 
@@ -88,7 +62,6 @@ that a Bluetooth output is needed.
 | `scripts/audio-eq` | the PipeWire EQ host, profile parser, AutoEQ search and routing |
 | `deck/Section.qml` | the five members Deck reads, forwarded to `State` |
 | `deck/Page.qml` | the panel content, bound to `state` |
-| `Panel.qml` | the standalone bar widget and its popup |
 
 Output, input and per-app streams bind directly to Quickshell's Pipewire
 service, so a volume change from anywhere updates both modes immediately.
@@ -107,4 +80,4 @@ Omarchy 4.x with PipeWire.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, as Deck.

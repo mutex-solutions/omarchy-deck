@@ -8,36 +8,56 @@ components listed in `sections.json`. A section is not a plugin. It has no
 manifest, Omarchy never discovers it, and only Deck reads it. The full interface
 is in [`docs/CONTRACT.md`](docs/CONTRACT.md).
 
-**Status: host and contract.** This repository ships the panel, the contract,
-and one example section. The real sections live in their own repositories and
-are wired in by `install-bundle.sh`.
+## What is in the box
+
+Every section lives in this repository, one folder each:
+
+| Section | Folder | On the grid by default |
+|---|---|---|
+| Audio: output, microphone, per-app streams, EQ | [`sections/audio`](sections/audio) | yes |
+| Display: arrangement, resolution, scale, brightness | [`sections/display`](sections/display) | yes |
+| Sessions: move windows and workspaces between displays | [`sections/sessions`](sections/sessions) | yes |
+| Night light | [`sections/nightlight`](sections/nightlight) | yes |
+| Lid Awake: keep working with the lid shut | [`sections/lid-awake`](sections/lid-awake) | yes |
+| Calendar: Google Calendar agenda and month | [`sections/calendar`](sections/calendar) | yes |
+| Wi-Fi | [`sections/wifi`](sections/wifi) | no |
+| Bluetooth | [`sections/bluetooth`](sections/bluetooth) | no |
+| Tailscale: tailnet, machines, exit nodes | [`sections/tailscale`](sections/tailscale) | no |
+| Connectivity: the radios as one 2x2 block, plus Airplane | [`sections/connectivity`](sections/connectivity) | no |
+| Battery: charge limit | [`sections/battery`](sections/battery) | no |
+
+Sections that start off the grid are one tap away on the Add page. Each folder
+has its own README and CHANGELOG.
 
 ## Install
-
-**Deck alone** (one example section):
 
 ```bash
 omarchy plugin add https://github.com/mutex-solutions/omarchy-deck --enable
 ```
 
-The panel appears in the bar as `▦`. With only the example section it looks like
-a single tile. That is expected.
+That is the whole install: every section above comes with it, and
+`omarchy plugin update mutex-solutions.deck` updates all of them. The panel
+appears in the bar as `▦`.
 
-**Deck with the author's sections** (audio, Wi-Fi, Bluetooth, Tailscale,
-display, sessions, night light, lid awake):
+A few sections need a one-time system step, which their page offers when it is
+missing: Battery's charge-limit helper and Display's re-detect helper (each a
+polkit action, installed with `sudo`), and Calendar's Google sign-in through
+`gws`.
+
+### Coming from the separate repositories
+
+Deck 0.10 and earlier installed each section as its own plugin
+(`mutex-solutions.audio`, …) and wrote their paths into
+`~/.config/deck/sections.json`. After updating Deck, run once:
 
 ```bash
-git clone https://github.com/mutex-solutions/omarchy-deck
-cd omarchy-deck
-./install-bundle.sh
+~/.config/omarchy/plugins/mutex-solutions.deck/scripts/deck-sections migrate
+omarchy restart shell
 ```
 
-Each section is installed from its own repository, then wired into Deck. They
-are not placed in the bar: Deck hosts them. Pass `--bar` if you also want each
-one as a standalone bar widget.
-
-The bundle writes `~/.config/deck/sections.json`, which Deck prefers over the
-registry in its own checkout, so `omarchy plugin update` stays clean.
+It drops those registry entries (keeping which sections were on the grid) and
+removes the old per-section plugins. A plugin clone with local changes is left
+alone.
 
 ### Where the icon sits
 
@@ -87,123 +107,27 @@ from the add page and stays instantiated either way so its page is reachable.
 
 ## Managing sections
 
-**Sections** (header, next to Edit) lists what is installed, each with its
-version and whether GitHub has a newer one. **Reload** re-reads the registry
-and re-checks. **Update** pulls the plugin (a clone with local changes is
-refused); **Remove** takes it off the deck and keeps the plugin installed.
-Paste a GitHub link on the same page to install a section.
+**Sections** (header, next to Edit) lists Deck with its built-in sections as
+one row, then each section added from another repository, with its version and
+whether GitHub has a newer one. **Reload** re-reads the registry and re-checks.
+**Update** pulls (a clone with local changes is refused); **Remove** takes an
+added section off the deck and deletes its clone. Built-in sections are taken
+off the grid with `×` in Edit instead. Paste a GitHub link on the same page to
+add a section.
 
-Extra sections come from **sources**: a repository with a `catalog.json` at its
-root, or an https address returning one (same shape as this repository's
-`catalog.json`). Add or remove them on the page; what they list appears on the
-Add page. The same operations work without the panel:
+### Adding a section
 
-```bash
-deck-sections check
-deck-sections update mutex-solutions.audio
-deck-sections remove audio
-deck-sections source-add owner/repo
-omarchy-shell mutex-solutions.deck manageSections
-```
-
-## Sharing a deck
-
-**Export** on the add page writes `~/.config/deck/deck-layout.json`:
-
-```json
-{
-  "version": 1,
-  "kind": "deck-layout",
-  "order": ["audio", "display"],
-  "sections": [
-    { "id": "audio", "title": "Audio",
-      "pluginId": "mutex-solutions.audio",
-      "repo": "https://github.com/mutex-solutions/omarchy-audio",
-      "span": 2, "rows": 1 }
-  ]
-}
-```
-
-It carries the sections that are on the deck, their order and sizes, and each
-section's git origin. Copy the file to another machine, put it anywhere, and
-press **Import** with that path. Import installs and registers missing sections
-from their repositories, then applies the order and sizes. A section with no
-repository (a local section) cannot be installed and is reported as missing.
-The import replaces the deck: registry sections not in the file are hidden, not
-uninstalled.
-
-The same operations work without the panel:
-
-```bash
-deck-layout export [path]
-deck-layout import <path>
-deck-add-section https://github.com/user/omarchy-plugin
-```
-
-IPC for keybinds and scripts:
-
-```bash
-omarchy-shell mutex-solutions.deck arrange true   # begin a staged edit
-omarchy-shell mutex-solutions.deck saveEdits      # write the staged layout
-omarchy-shell mutex-solutions.deck arrange false  # cancel the staged edit
-omarchy-shell mutex-solutions.deck edit           # the add page
-omarchy-shell mutex-solutions.deck choose audio   # the size page
-omarchy-shell mutex-solutions.deck setSize audio 4 1
-omarchy-shell mutex-solutions.deck move audio display
-omarchy-shell mutex-solutions.deck shareExport
-omarchy-shell mutex-solutions.deck shareImport /path/to/deck-layout.json
-omarchy-shell mutex-solutions.deck shareStatusText
-```
-
-## The contract in one screen
-
-A section is a directory entry in `sections.json` plus a QML component:
-
-```
-sections.json          one line per section
-sections/<id>.qml      state + tile face      (required)
-sections/<id>-page.qml detail view            (optional)
-```
-
-A section may live in another installed plugin. Point `file` and `page` at an
-absolute path and Deck loads it from there; that is how the bundle wires the
-audio, Wi-Fi and Bluetooth sections without copying files into Deck.
-
-**`sections/<id>.qml`** must expose:
-
-| Member | Type | Meaning |
-|---|---|---|
-| `active` | `bool` | on/off; drives the tile's colour |
-| `label` | `string` | tile title |
-| `detail` | `string` | tile second line |
-| `icon` | `string` | glyph |
-| `toggle()` | function | what a click does |
-
-**`sections/<id>-page.qml`** receives:
-
-| Member | Type | Meaning |
-|---|---|---|
-| `section` | `var` | the live section instance; the page reads state from here |
-| `host` | `var` | `{ open, close(), notify(text) }` |
-
-Deck draws the back button, the title and the frame. A page that draws its own
-back button is a contract violation.
-
-**State lives in the section, never in the page.** The page is handed the same
-instance the tile uses, so the two cannot disagree about whether something is on.
-Anything that must survive closing the page belongs in the section.
-
-Full rationale, gestures and lifecycle: [`docs/CONTRACT.md`](docs/CONTRACT.md).
-
-## Adding a section
-
-1. Copy `sections/example.qml` and change the five members.
-2. Optional: copy `sections/example-page.qml` for a detail view.
-3. Add an entry to `sections.json`.
+1. Copy [`sections/example`](sections/example) to `sections/<name>` and change
+   the five members in `deck/Section.qml`.
+2. Optional: edit `deck/Page.qml` for a detail view, or delete it.
+3. Add an entry to `sections.json` (`bash scripts/validate.sh` checks it).
 4. `omarchy restart shell`.
 
 The host does not change. If adding a section ever requires editing `qml/`, the
 contract is wrong. That is the property this repo exists to protect.
+
+To publish a section without sending it here, put the same folder in a
+repository of your own and add it with `deck-add-section` (above).
 
 ## What the host does and does not do
 

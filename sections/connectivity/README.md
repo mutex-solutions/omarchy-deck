@@ -1,40 +1,20 @@
 # Connectivity
 
-Wi-Fi, Bluetooth, Tailscale and airplane mode as one popup for Omarchy.
+Wi-Fi, Bluetooth, Tailscale and airplane mode as one 2x2 tile in Deck.
 
-The recommended [Deck](https://github.com/mutex-solutions/omarchy-deck) setup
+The recommended [Deck](../../README.md) setup
 uses the individual sections, so each radio can be placed and sized on its
 own: Wi-Fi, Bluetooth, Tailscale and **Airplane** (`deck/Airplane.qml`). For a
-compact cluster, this plugin also ships an optional 2x2 block section: four
+compact cluster, this folder also ships an optional 2x2 block section: four
 radios in one tile. The block is one control, so its radios cannot be moved
-separately; the four individual sections are the alternative. Neither is
-installed by Deck's bundle.
+separately; the four individual sections are the alternative. Both start off
+the grid; place them from **Edit → + Add**.
 
-## Standalone
+## In Deck
 
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-connectivity --enable
-```
-
-Click the icon for four switches: Wi-Fi, Bluetooth, Tailscale and airplane
-mode. Airplane mode is derived, not stored: it reads as on whenever every radio
-is off, and switching it on turns them all off.
-
-## Optional Deck block
-
-The block is a normal Deck section (`deck/Section.qml`). It is not part of
-Deck's default bundle; add it from the catalogue, or register it directly:
-
-```json
-{ "id": "connectivity", "title": "Connectivity block", "span": 2, "rows": 2,
-  "file": "/home/YOU/.config/omarchy/plugins/mutex-solutions.connectivity/deck/Section.qml",
-  "page": "/home/YOU/.config/omarchy/plugins/mutex-solutions.connectivity/deck/Page.qml" }
-```
-
-The active radios use the same selected and inactive fills as any other Deck
-tile (`Style.selectedFillAlpha`, `Style.normalFillAlpha`), with an accent
-border and accent glyph when on, so the block does not glare and does not look
-like a different kind of control.
+Built into [Deck](../../README.md): installing Deck installs this section, and
+it lives in `sections/connectivity/`. If it is not on the grid, press **Edit → + Add**
+and pick Connectivity.
 
 ## How it is built
 
@@ -44,8 +24,7 @@ like a different kind of control.
 | `deck/Section.qml` | the optional 2x2 block |
 | `deck/Airplane.qml` | airplane mode as an individual Deck section |
 | `Radio.qml` | one square in the block |
-| `deck/Page.qml` | the four switches, rendered in this plugin's popup |
-| `Panel.qml` | the standalone bar widget |
+| `deck/Page.qml` | the four switches |
 
 ## Requirements
 
@@ -53,4 +32,4 @@ Omarchy 4.x, `tailscale`.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, as Deck.

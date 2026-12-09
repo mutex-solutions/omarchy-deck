@@ -1,7 +1,7 @@
 # Calendar
 
-Google Calendar for Omarchy. A section inside
-[Deck](https://github.com/mutex-solutions/omarchy-deck), or a bar widget. The stock
+Google Calendar for Omarchy. A section of
+[Deck](../../README.md). The stock
 clock stays as it is.
 
 - **Tile:** a 4x1 tile lists the next two events, a 2x2 tile more. Half-size shows just the next.
@@ -62,32 +62,18 @@ days while an app is in Testing, and Calendar would ask you to sign in again eve
 week. For read-only, sign in with `--readonly` as well; New then reports that the
 sign-in cannot write.
 
-## Inside Deck
+## In Deck
 
-From Deck's Sections page, or:
-
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-calendar
-```
-
-```json
-{ "id": "calendar", "title": "Calendar",
-  "file": "/home/YOU/.config/omarchy/plugins/mutex-solutions.calendar/deck/Section.qml",
-  "page": "/home/YOU/.config/omarchy/plugins/mutex-solutions.calendar/deck/Page.qml",
-  "span": 4, "rows": 1 }
-```
-
-`install-bundle.sh` in the Deck repo does this for every section at once. Deck 0.10.2
-or later gives the page its full width; older versions show the narrow layout.
-
-Run the Deck section or the bar widget, not both: each would send its own reminders.
+Built into [Deck](../../README.md): installing Deck installs this section, and
+it lives in `sections/calendar/`. If it is not on the grid, press **Edit → + Add**
+and pick Calendar.
 
 ## For agents and scripts
 
 The panel and an agent share one helper, so an agent needs nothing else:
 
 ```bash
-H=~/.config/omarchy/plugins/mutex-solutions.calendar/scripts/calendar
+H=~/.config/omarchy/plugins/mutex-solutions.deck/sections/calendar/scripts/calendar
 $H range 2026-11-06 2026-11-13
 echo '{"title":"Dentist","date":"2026-11-20","start":"09:30","end":"10:15"}' | $H create
 echo '{"id":"local/abc","title":"Dentist","date":"2026-11-21","start":"10:00"}' | $H update
@@ -113,7 +99,6 @@ the helper reports it and refuses to write, so nothing overwrites it.
 | `State.qml` | the single state object, the polling and the reminders |
 | `deck/Section.qml` | Deck adapter and the list tiles |
 | `deck/Page.qml` | the month, the agenda and the form |
-| `Panel.qml` | the standalone bar widget |
 
 What has fired is kept in `~/.local/state/deck/calendar-fired.json` (ids and times, no
 event text), so a shell restart does not repeat reminders. A reminder missed while the
@@ -139,18 +124,15 @@ Omarchy plugins run unsandboxed, so this is what protects the token, and only th
 ## Re-create from scratch
 
 ```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-calendar
-# register it as above, or use Deck's Sections page
+omarchy plugin add https://github.com/mutex-solutions/omarchy-deck --enable
 # sign in as above
 omarchy restart shell
-H=~/.config/omarchy/plugins/mutex-solutions.calendar/scripts/calendar
+H=~/.config/omarchy/plugins/mutex-solutions.deck/sections/calendar/scripts/calendar
 $H range "$(date +%F)" "$(date -d +7days +%F)" | jq '{ok, n: (.events | length)}'
 ```
 
-Tests: `bash scripts/validate.sh`.
+Tests: `bash scripts/validate.sh` from Deck's root.
 
 ## Licence
 
-MIT. The Google half of `scripts/calendar` is derived from
-[crmne/omarchy-calendar](https://github.com/crmne/omarchy-calendar); see
-`THIRD_PARTY_NOTICES.md`.
+MIT, as Deck.

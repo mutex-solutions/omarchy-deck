@@ -1,29 +1,12 @@
 # Night light
 
-Night light for Omarchy. A bar widget, or a section inside
-[Deck](https://github.com/mutex-solutions/omarchy-deck).
+Night light for Omarchy. A section of [Deck](../../README.md).
 
-## Standalone
+## In Deck
 
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-nightlight --enable
-```
-
-Click the moon: one switch, and the temperature currently in use.
-
-## Inside Deck
-
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-nightlight
-```
-
-```json
-{ "id": "nightlight", "title": "Night light",
-  "file": "/home/YOU/.config/omarchy/plugins/mutex-solutions.nightlight/deck/Section.qml",
-  "page": "/home/YOU/.config/omarchy/plugins/mutex-solutions.nightlight/deck/Page.qml" }
-```
-
-`install-bundle.sh` in the Deck repo does this for every section at once.
+Built into [Deck](../../README.md): installing Deck installs this section, and
+it lives in `sections/nightlight/`. If it is not on the grid, press **Edit → + Add**
+and pick Night light.
 
 ## How it is built
 
@@ -32,7 +15,6 @@ omarchy plugin add https://github.com/mutex-solutions/omarchy-nightlight
 | `State.qml` | reads status and toggles through Omarchy's command |
 | `deck/Section.qml` | the five members Deck reads |
 | `deck/Page.qml` | the panel content |
-| `Panel.qml` | the standalone bar widget and its popup |
 
 Omarchy owns night light as a service plugin, and a third-party plugin is given
 a scoped facade without service access. The supported interface is therefore the
@@ -46,4 +28,4 @@ Omarchy 4.x with `hyprsunset`.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, as Deck.

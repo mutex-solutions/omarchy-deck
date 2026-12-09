@@ -1,7 +1,6 @@
 # Battery
 
-Battery charge limit for Omarchy, as a [Deck](https://github.com/mutex-solutions/omarchy-deck)
-section or a bar widget. Omarchy's own battery panel *shows* the charge limit;
+Battery charge limit for Omarchy, a section of [Deck](../../README.md). Omarchy's own battery panel *shows* the charge limit;
 this one changes it.
 
 - **Tile:** percentage and the limit. **Tap** turns the limit on (the last value
@@ -22,15 +21,14 @@ A laptop whose kernel driver exposes
 (`thinkpad_acpi`), many ASUS, some Dell/HP/Framework. Without it the page says
 so. Checked on a ThinkPad P1 Gen 7.
 
-## Install
+## In Deck
+
+Built into [Deck](../../README.md) and off the grid by default: press
+**Edit → + Add** and pick Battery. Then, once, from the page or a terminal:
 
 ```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-battery
-bash ~/.config/omarchy/plugins/mutex-solutions.battery/scripts/install-helper.sh   # once, needs sudo
+bash ~/.config/omarchy/plugins/mutex-solutions.deck/sections/battery/scripts/install-helper.sh   # needs sudo
 ```
-
-then add it to Deck from **Sections** (or `deck-add-section
-https://github.com/mutex-solutions/omarchy-battery`), or enable the bar widget.
 
 Writing a threshold needs root. `install-helper.sh` installs
 `/usr/local/libexec/omarchy-battery-limit` and the polkit action
@@ -46,11 +44,10 @@ current level. Remove with `install-helper.sh --remove`.
 | `State.qml` | reads sysfs every 15 s, calls the helper, runs the "100% once" watch |
 | `Model.js` | pure logic (text, icons, restore rule), tested under node |
 | `deck/Section.qml`, `deck/Page.qml` | Deck tile and page |
-| `Panel.qml` | standalone bar widget |
 | `system/` | the root helper and the polkit action |
 
-`bash scripts/validate.sh` runs the checks.
+`bash scripts/validate.sh` from Deck's root runs the checks and tests.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, as Deck.

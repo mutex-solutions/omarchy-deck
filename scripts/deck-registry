@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#
+# Print the registry Deck actually loads, as one JSON object:
+#
+#   {"sections":[{id, title, file, page, span, rows, hidden, builtin, repo, path}]}
+#
+# Two files are merged, the same way qml/Panel.qml merges them:
+#
+#   <deck>/sections.json          the built-in sections (builtin: true)
+#   ~/.config/deck/sections.json  sections added on top (builtin: false)
+#
+# A built-in id always wins: a user entry with the same id is dropped. That is
+# also what retires the entries the old install-bundle.sh wrote, which pointed
+# at the per-section plugins that are now folders of this repository.
+#
+# `file` and `page` come out absolute.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+DECK_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+BUNDLED="$DECK_DIR/sections.json"
+USER_REG="${XDG_CONFIG_HOME:-$HOME/.config}/deck/sections.json"
+
+command -v jq >/dev/null || { echo '{"sections":[]}'; exit 1; }
+
+bundled='{"sections":[]}'
+[[ -f $BUNDLED ]] && bundled="$(jq -c . "$BUNDLED" 2>/dev/null || echo '{"sections":[]}')"
+user='{"sections":[]}'
+[[ -f $USER_REG ]] && user="$(jq -c . "$USER_REG" 2>/dev/null || echo '{"sections":[]}')"
+
+jq -nc --argjson b "$bundled" --argjson u "$user" --arg root "$DECK_DIR" '
+  def abs: if . == null or . == "" then . elif startswith("/") then . else $root + "/" + . end;
+  ($b.sections // [] | map(. + {builtin: true})) as $bs
+  | ($bs | map(.id)) as $ids
+  | ($u.sections // [] | map(select(.id as $id | ($ids | index($id)) == null)) | map(. + {builtin: false})) as $us
+  | {sections: (($bs + $us) | map(.file |= abs | if has("page") then .page |= abs else . end))}'

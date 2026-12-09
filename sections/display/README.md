@@ -1,29 +1,12 @@
 # Display
 
-Monitors, their arrangement, and brightness, for Omarchy. A bar widget, or a
-section inside [Deck](https://github.com/mutex-solutions/omarchy-deck).
+Monitors, their arrangement, and brightness, for Omarchy, as a section of [Deck](../../README.md).
 
-## Standalone
+## In Deck
 
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-display --enable
-```
-
-Click the sun icon to open the panel.
-
-## Inside Deck
-
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-display
-```
-
-```json
-{ "id": "display", "title": "Display",
-  "file": "/home/YOU/.config/omarchy/plugins/mutex-solutions.display/deck/Section.qml",
-  "page": "/home/YOU/.config/omarchy/plugins/mutex-solutions.display/deck/Page.qml" }
-```
-
-`install-bundle.sh` in the Deck repo does this for every section at once.
+Built into [Deck](../../README.md): installing Deck installs this section, and
+it lives in `sections/display/`. If it is not on the grid, press **Edit → + Add**
+and pick Display.
 
 ## What the page does
 
@@ -173,7 +156,7 @@ and asks again only after about five minutes (`auth_admin_keep`). Install the
 root half once; the button is hidden until then:
 
 ```bash
-bash ~/.config/omarchy/plugins/mutex-solutions.display/scripts/install-redetect.sh
+bash ~/.config/omarchy/plugins/mutex-solutions.deck/sections/display/scripts/install-redetect.sh
 # --remove to uninstall
 ```
 
@@ -202,7 +185,6 @@ What did **not** work, tested on the ASUS XG27UCG, so it is not tried again:
 | `hypr/monitors.lua` | applies the saved settings inside Hyprland |
 | `deck/Section.qml` | the members Deck reads |
 | `deck/Page.qml` | the panel content |
-| `Panel.qml` | the standalone bar widget and its popup |
 
 Nothing is written optimistically: every action runs one `hyprctl eval`, waits
 for the compositor to settle, then re-reads `hyprctl monitors all -j`, so what
@@ -215,4 +197,4 @@ Omarchy 4.x, Hyprland, `brightnessctl`.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, as Deck.

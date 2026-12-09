@@ -34,6 +34,27 @@ Column {
 
   readonly property string helper: pluginDir + "/scripts/deck-sections"
 
+  // The built-in sections are folders of Deck and update with it, so they
+  // collapse into one row; sections added from other repositories follow.
+  readonly property var rows: {
+    var out = []
+    var builtins = mg.sections.filter(function(s) { return s.builtin === true })
+    if (builtins.length > 0) {
+      var b = builtins[0]
+      out.push(Object.assign({}, b, {
+        id: "deck",
+        updateId: String(b.id),
+        title: "Deck  ·  " + builtins.length + " built-in sections",
+        removable: false
+      }))
+    }
+    mg.sections.forEach(function(s) {
+      if (s.builtin !== true)
+        out.push(Object.assign({}, s, { updateId: String(s.id), removable: true }))
+    })
+    return out
+  }
+
   spacing: Style.space(4)
 
   function refresh() {
@@ -66,10 +87,12 @@ Column {
   }
 
   function statusText(s) {
-    var v = s.version !== "" ? "v" + s.version : "no version"
+    // A section cloned from a repository without a manifest is versioned by commit.
+    var isCommit = s.kind === "source" && s.version !== "" && String(s.version).indexOf(".") < 0
+    var v = s.version === "" ? "no version" : (isCommit ? "@" + s.version : "v" + s.version)
     var out
     if (s.state === "latest") out = v + "  ·  latest"
-    else if (s.state === "update") out = v + "  →  v" + s.latest
+    else if (s.state === "update") out = v + "  →  " + (isCommit ? "@" : "v") + s.latest
     else if (s.state === "ahead") out = v + "  ·  ahead of GitHub"
     else if (s.state === "unknown") out = v + "  ·  could not check"
     else if (s.state === "local") out = v + "  ·  local"
@@ -372,7 +395,7 @@ Column {
   Caps { text: "INSTALLED" }
 
   Repeater {
-    model: mg.sections
+    model: mg.rows
 
     delegate: Item {
       id: row
@@ -420,16 +443,20 @@ Column {
           visible: row.modelData.state === "update"
           label: mg.busyId === row.modelData.id ? "Updating…" : "Update"
           primary: true
-          onPicked: mg.act(["update", row.modelData.pluginId], row.modelData.id)
+          onPicked: mg.act(["update", row.modelData.updateId], row.modelData.id)
         }
 
         Chip {
+          visible: row.modelData.removable === true
           label: row.armed ? "Confirm" : "Remove"
           warn: row.armed
           onPicked: {
             if (row.armed) {
               mg.armedId = ""
-              mg.act(["remove", row.modelData.id], row.modelData.id)
+              // A clone under ~/.local/share/deck/sources only exists for Deck,
+              // so it goes too; an Omarchy plugin stays installed.
+              mg.act(["remove", row.modelData.id].concat(row.modelData.kind === "source" ? ["--uninstall"] : []),
+                row.modelData.id)
             } else {
               mg.armedId = row.modelData.id
               disarm.restart()

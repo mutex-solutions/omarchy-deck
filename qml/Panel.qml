@@ -121,6 +121,11 @@ Panel {
         title: String(s.title || id),
         file: s.file,
         page: s.page,
+        icon: String(s.icon || ""),
+        description: String(s.description || ""),
+        repo: String(s.repo || ""),
+        path: String(s.path || ""),
+        builtin: root.bundledIds[id] === true,
         defaultHidden: s.hidden === true,
         shown: o.shown !== undefined ? (o.shown === true) : (s.hidden !== true),
         span: span,
@@ -356,10 +361,11 @@ Panel {
         id: s.id,
         title: s.title,
         pluginId: c ? String(c.id) : "",
-        repo: c ? String(c.repo || "") : "",
-        description: c ? String(c.description || "") : "",
+        repo: c ? String(c.repo || "") : String(s.repo || ""),
+        path: c ? String(c.path || "") : String(s.path || ""),
+        description: c && c.description ? String(c.description) : String(s.description || ""),
         glyph: live && live.icon !== undefined && String(live.icon) !== ""
-          ? String(live.icon) : (c && c.icon ? String(c.icon) : "▦"),
+          ? String(live.icon) : (c && c.icon ? String(c.icon) : (s.icon ? String(s.icon) : "▦")),
         installed: true,
         shown: s.shown,
         span: s.span,
@@ -377,6 +383,7 @@ Panel {
         title: String(e.title || e.id || id),
         pluginId: String(e.id || ""),
         repo: String(e.repo || ""),
+        path: String(e.path || ""),
         description: String(e.description || ""),
         glyph: String(e.icon || "▦"),
         installed: false,
@@ -510,7 +517,7 @@ Panel {
     userRegistry.reload()
   }
 
-  function installSection(url, pluginId, sectionId, title) {
+  function installSection(url, pluginId, sectionId, title, path) {
     url = String(url || "").trim()
     if (installing) return
     if (url === "" && String(pluginId || "") === "") {
@@ -528,6 +535,8 @@ Panel {
     // helper then reuses an existing entry or derives one from the manifest.
     if (sectionId) cmd = cmd.concat(["--section-id", String(sectionId)])
     if (title) cmd = cmd.concat(["--title", String(title)])
+    // A catalog entry can name a folder inside its repository.
+    if (path) cmd = cmd.concat(["--path", String(path)])
     if (url !== "") cmd.push(url)
     installProc.command = cmd
     installProc.running = true
@@ -861,20 +870,45 @@ Panel {
 
   // ---- section registry -------------------------------------------------
   //
-  // Two registries, user first. ~/.config/deck/sections.json lets the bundle
-  // point at sections living in their own installed plugins without editing
-  // this plugin's git checkout; the bundled file is the fallback.
+  // Two registries, merged. sections.json in this checkout lists the sections
+  // built into Deck (folders under sections/); ~/.config/deck/sections.json
+  // lists the ones added on top, cloned from their repositories. A built-in id
+  // always wins, so a stale user entry can never replace a built-in section.
+  // scripts/deck-registry does the same merge for the shell helpers.
+  property var bundledSections: []
+  readonly property var bundledIds: {
+    var out = ({})
+    for (var i = 0; i < bundledSections.length; i++) out[String(bundledSections[i].id)] = true
+    return out
+  }
+  property var userSections: []
   property bool userRegistryPresent: false
 
-  function loadSections(raw, source) {
+  function parseSections(raw, source, fallback) {
     try {
-      var parsed = JSON.parse(raw || "{}")
-      root.registrySections = parsed.sections || []
+      return JSON.parse(raw || "{}").sections || []
     } catch (e) {
       // A malformed registry must not take the bar down. Keep what was
       // loaded before and say so where a developer will see it.
       console.warn("deck: " + source + " is not valid JSON:", e)
+      return fallback
     }
+  }
+
+  function mergeSections() {
+    var out = []
+    var seen = ({})
+    for (var i = 0; i < bundledSections.length; i++) {
+      seen[String(bundledSections[i].id)] = true
+      out.push(bundledSections[i])
+    }
+    for (var j = 0; j < userSections.length; j++) {
+      var id = String(userSections[j].id)
+      if (seen[id]) continue
+      seen[id] = true
+      out.push(userSections[j])
+    }
+    root.registrySections = out
   }
 
   FileView {
@@ -885,7 +919,12 @@ Panel {
     onFileChanged: reload()
     onLoaded: {
       root.userRegistryPresent = true
-      root.loadSections(text(), "~/.config/deck/sections.json")
+      root.userSections = root.parseSections(text(), "~/.config/deck/sections.json", root.userSections)
+      root.mergeSections()
+    }
+    onLoadFailed: {
+      root.userSections = []
+      root.mergeSections()
     }
   }
 
@@ -895,7 +934,10 @@ Panel {
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
-    onLoaded: if (!root.userRegistryPresent) root.loadSections(text(), "bundled sections.json")
+    onLoaded: {
+      root.bundledSections = root.parseSections(text(), "bundled sections.json", root.bundledSections)
+      root.mergeSections()
+    }
   }
 
   // The user's arrangement. Absent means "the registry defaults", which is a
@@ -1877,7 +1919,7 @@ Panel {
               root.view = "size"
             }
             onInstallRequested: root.installSection(modelData.repo, modelData.pluginId,
-              modelData.id, modelData.title)
+              modelData.id, modelData.title, modelData.path)
           }
         }
 

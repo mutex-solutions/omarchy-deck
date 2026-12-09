@@ -19,10 +19,45 @@ while read -r ep; do
   test -f "$ep" || { echo "missing entry point: $ep" >&2; exit 1; }
 done < <(jq -r '.entryPoints[]' manifest.json)
 
-# Deck sections, when present, must provide the section and the page.
-if [ -d deck ]; then
-  test -f deck/Section.qml || { echo "deck/Section.qml missing" >&2; exit 1; }
-  test -f deck/Page.qml || { echo "deck/Page.qml missing" >&2; exit 1; }
+# The built-in registry: unique ids, relative paths, and every file present.
+jq -e '.sections | type == "array"' sections.json >/dev/null || { echo "sections.json has no sections list" >&2; exit 1; }
+dupes=$(jq -r '[.sections[].id] | group_by(.) | map(select(length > 1) | .[0]) | join(" ")' sections.json)
+[ -z "$dupes" ] || { echo "sections.json repeats ids: $dupes" >&2; exit 1; }
+while IFS=$'\x1f' read -r sid file page; do
+  case "$file" in /*) echo "$sid: file must be relative to Deck" >&2; exit 1;; esac
+  test -f "$file" || { echo "$sid: missing $file" >&2; exit 1; }
+  [ -z "$page" ] || test -f "$page" || { echo "$sid: missing $page" >&2; exit 1; }
+done < <(jq -r '.sections[] | [.id, .file, (.page // "")] | join("\u001f")' sections.json)
+jq -e '.sections | type == "array"' catalog.json >/dev/null || { echo "catalog.json has no sections list" >&2; exit 1; }
+
+# A section folder is not a plugin: a manifest there would make it look like one.
+stray=$(find sections -mindepth 2 -maxdepth 2 -name manifest.json | head -1)
+[ -z "$stray" ] || { echo "$stray: sections are not plugins and carry no manifest" >&2; exit 1; }
+
+# Every section folder that ships deck/Section.qml is registered.
+for d in sections/*/deck/Section.qml; do
+  [ "$d" = sections/example/deck/Section.qml ] && continue  # the template, not a control
+  jq -e --arg f "$d" 'any(.sections[]; .file == $f)' sections.json >/dev/null \
+    || { echo "$d is not listed in sections.json" >&2; exit 1; }
+done
+
+# Shell scripts parse.
+for f in scripts/* sections/*/scripts/* sections/*/bin/* sections/*/install.sh; do
+  [ -f "$f" ] || continue
+  head -1 "$f" | grep -q 'bash\|/sh' || continue
+  bash -n "$f" || { echo "$f does not parse" >&2; exit 1; }
+done
+
+# Unit tests that ship with sections.
+if command -v node >/dev/null; then
+  for t in tests/*.test.js sections/*/tests/*.test.js; do
+    [ -f "$t" ] || continue
+    node "$t" >/dev/null || { echo "test failed: $t" >&2; exit 1; }
+  done
 fi
+for t in sections/*/tests/test_*.py; do
+  [ -f "$t" ] || continue
+  (cd "${t%/tests/*}" && python3 "tests/${t##*/}" >/dev/null 2>&1) || { echo "test failed: $t" >&2; exit 1; }
+done
 
 echo "validate ok: $id"

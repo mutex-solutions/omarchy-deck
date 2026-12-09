@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.11.0
+
+**One repository.** The sections that lived in eleven repositories of their own
+(audio, battery, bluetooth, calendar, connectivity, display, lid-awake,
+nightlight, sessions, tailscale, wifi) are folders under `sections/` now, with
+their history. Installing Deck installs all of them; updating Deck updates all
+of them.
+
+- **Built in, not bundled.** `sections.json` lists the twelve built-in sections
+  (connectivity also ships Airplane) with paths inside this repository.
+  `install-bundle.sh` is gone: `omarchy plugin add …/omarchy-deck` is the whole
+  install. Wi-Fi, Bluetooth, Tailscale, Connectivity, Airplane and Battery
+  start hidden; place them from the Add page.
+- **Sections are no longer bar widgets.** Each section's `manifest.json` and
+  `Panel.qml` are removed: Omarchy installs one plugin per repository, so a
+  folder cannot be one. Lid Awake's indicator-cluster installer
+  (`sections/lid-awake/install.sh`) still works from the folder.
+- **Two registries, merged.** `~/.config/deck/sections.json` holds only the
+  sections added on top of the built-in ones. A built-in id always wins, so the
+  entries the old installer wrote stop mattering; `deck-sections migrate` drops
+  them, keeps whether each was on the grid, and removes the old per-section
+  plugins (a clone with local changes is kept).
+- **repo + path.** A section added from GitHub can live in a folder of its
+  repository: `deck-add-section <url> --path sections/weather`, a
+  `…/tree/<branch>/<path>` link, or `"path"` in a catalog entry. It is cloned
+  once per repository into `~/.local/share/deck/sources/<owner>/<repo>`, not
+  installed as an Omarchy plugin, and updated with `git pull`. Sections without
+  a manifest are versioned by commit.
+- The Sections page shows the built-in sections as one Deck row; Remove is only
+  offered for added sections and deletes their clone.
+- `scripts/deck-registry` prints the merged registry for the shell helpers.
+- `scripts/validate.sh` checks every registered file, refuses a manifest inside
+  a section folder, and runs the sections' tests.
+- Lid Awake installs its `agent-mode` helper from the section on load (the bar
+  widget used to). Battery's helper command points at wherever Deck is installed.
+- The 2026-11 release candidate of each section is kept on the
+  `deck/release-candidate-2026-11` branch of this repository.
+
 ## 0.10.6
 
 - **`scripts/deck-bar-position`** places the bar icon: `corner`, `start`,

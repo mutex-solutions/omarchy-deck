@@ -1,7 +1,6 @@
 # Sessions
 
-Move windows, workspaces and whole sessions between displays. A bar widget, or
-a section inside [Deck](https://github.com/mutex-solutions/omarchy-deck).
+Move windows, workspaces and whole sessions between displays. A section of [Deck](../../README.md).
 
 ## What it does
 
@@ -24,25 +23,11 @@ The engine is Hyprland's own Lua dispatchers:
 `hl.dsp.window.move({ workspace = id })`, addressed by the window selector
 `address:0x...`. No helper script is involved.
 
-## Standalone
+## In Deck
 
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-sessions --enable
-```
-
-## Inside Deck
-
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-sessions
-```
-
-```json
-{ "id": "sessions", "title": "Sessions",
-  "file": "/home/YOU/.config/omarchy/plugins/mutex-solutions.sessions/deck/Section.qml",
-  "page": "/home/YOU/.config/omarchy/plugins/mutex-solutions.sessions/deck/Page.qml" }
-```
-
-`install-bundle.sh` in the Deck repo wires this in with the other sections.
+Built into [Deck](../../README.md): installing Deck installs this section, and
+it lives in `sections/sessions/`. If it is not on the grid, press **Edit → + Add**
+and pick Sessions.
 
 ## Limits
 
@@ -56,4 +41,4 @@ omarchy plugin add https://github.com/mutex-solutions/omarchy-sessions
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, as Deck.

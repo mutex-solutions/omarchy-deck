@@ -16,28 +16,19 @@ and *you can still type into it*.
 
 ## Install
 
-Two ways, and they are not the same experience.
+It comes with [Deck](../../README.md) as a tile; the section installs its
+`agent-mode` helper into `~/.local/bin` the first time it loads.
 
-**Recommended: lives in the indicator cluster.**
+**Optional: also in the indicator cluster.**
 
 ```bash
-git clone https://github.com/mutex-solutions/omarchy-lid-awake
-cd omarchy-lid-awake
-./install.sh
+bash ~/.config/omarchy/plugins/mutex-solutions.deck/sections/lid-awake/install.sh
 ```
 
 Concealed when off, revealed when you hover the indicators, ordered with the
-rest of the group. `./install.sh --uninstall` reverses it.
-
-**Standalone widget:**
-
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-lid-awake --enable
-```
-
-One command, no files touched outside its own directory, but it sits in the bar
-permanently rather than joining the cluster. Omarchy has no extension point for
-third-party indicators, so a plugin cannot have both.
+rest of the group. `install.sh --uninstall` reverses it. Omarchy has no
+extension point for third-party indicators, so this patches a clone of the
+stock indicators plugin.
 
 ### One manual step
 
@@ -62,21 +53,11 @@ hyprctl binds | grep -c 'switch:on:Lid Switch'   # must be 1
 Skip this and the machine stays awake but still locks, which is precisely the
 problem you installed it to avoid.
 
-## Inside Deck
+## In Deck
 
-The same state is available as a Deck section:
-
-```bash
-omarchy plugin add https://github.com/mutex-solutions/omarchy-lid-awake
-```
-
-```json
-{ "id": "lidawake", "title": "Lid Awake",
-  "file": "/home/YOU/.config/omarchy/plugins/mutex-solutions.lid-awake/deck/Section.qml",
-  "page": "/home/YOU/.config/omarchy/plugins/mutex-solutions.lid-awake/deck/Page.qml" }
-```
-
-`install-bundle.sh` in the Deck repo wires this up with the other sections.
+Built into [Deck](../../README.md): installing Deck installs this section, and
+it lives in `sections/lid-awake/`. If it is not on the grid, press **Edit → + Add**
+and pick Lid Awake.
 
 ## Use it
 
@@ -124,4 +105,4 @@ Omarchy 4.x, `systemd-inhibit`, `loginctl`.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, as Deck.
