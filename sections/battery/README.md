@@ -50,4 +50,4 @@ current level. Remove with `install-helper.sh --remove`.
 
 ## Licence
 
-MIT, as Deck.
+Apache-2.0, as Deck.

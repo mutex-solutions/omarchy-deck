@@ -135,4 +135,4 @@ Tests: `bash scripts/validate.sh` from Deck's root.
 
 ## Licence
 
-MIT, as Deck.
+Apache-2.0, as Deck.

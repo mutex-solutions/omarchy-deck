@@ -28,4 +28,4 @@ Omarchy 4.x with `hyprsunset`.
 
 ## Licence
 
-MIT, as Deck.
+Apache-2.0, as Deck.

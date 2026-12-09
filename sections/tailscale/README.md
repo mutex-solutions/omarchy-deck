@@ -49,4 +49,4 @@ plugin loads) and the `tailscale` CLI.
 
 ## Licence
 
-MIT, as Deck.
+Apache-2.0, as Deck.

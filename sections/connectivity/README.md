@@ -32,4 +32,4 @@ Omarchy 4.x, `tailscale`.
 
 ## Licence
 
-MIT, as Deck.
+Apache-2.0, as Deck.

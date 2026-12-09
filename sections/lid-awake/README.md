@@ -105,4 +105,4 @@ Omarchy 4.x, `systemd-inhibit`, `loginctl`.
 
 ## Licence
 
-MIT, as Deck.
+Apache-2.0, as Deck.

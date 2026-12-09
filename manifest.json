@@ -4,7 +4,7 @@
   "name": "Deck",
   "version": "0.11.0",
   "author": "mutex-solutions",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "description": "A pluggable control surface for the Omarchy bar. Tiles toggle on click; hold opens their page.",
   "kinds": [
     "bar-widget"

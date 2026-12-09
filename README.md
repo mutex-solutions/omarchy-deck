@@ -173,4 +173,4 @@ automatically. The registry is explicit, so a half-written section cannot appear
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE): the few third-party parts it lists stay under MIT.
