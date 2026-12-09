@@ -17,10 +17,15 @@
 #                                          removes a legacy Omarchy plugin
 #   deck-sections migrate                  set up the sections of an older Deck,
 #                                          or Deck's default ones on first run
-#   deck-sections sources                  where extra catalogs come from
-#   deck-sections source-add <github-url|json-url> [name]
-#   deck-sections source-remove <id>
-#   deck-sections sync                     fetch every source into catalog-extra.json
+#   deck-sections sources                  the catalogs sections can come from,
+#                                          with how many each lists and has installed
+#   deck-sections source-add <owner/repo|github-url|https-url> [--path folder] [--name text]
+#                                          add a catalog: catalog.json at the repo
+#                                          root, in --path, or at the https address
+#   deck-sections source-refresh [id]      fetch one catalog again (all without id)
+#   deck-sections source-apply <id>        install every section it lists that is
+#                                          not installed yet ("bundled" is Deck's own)
+#   deck-sections source-remove <id>       forget a catalog (its sections stay)
 #
 # One JSON object on stdout, always. Exit 0 only when the action happened.
 #
@@ -607,59 +612,188 @@ cmd_migrate() {
 }
 
 # ---- catalog sources --------------------------------------------------------
+#
+# A source is a catalog: a catalog.json listing sections by repo + path. Deck's
+# own catalog.json is the first one ("bundled"). The user's sources are in
+# ~/.config/deck/section-sources.json; their fetched entries, and when each was
+# fetched, in ~/.config/deck/catalog-extra.json, which the Add page reads.
+# Nothing is installed by adding a source: Apply installs what it lists, or
+# its sections are added one by one from Edit -> + Add.
+
+sources_init() {
+  [[ -s $SOURCES ]] && jq -e 'type=="array"' "$SOURCES" >/dev/null 2>&1 || {
+    mkdir -p "$(dirname "$SOURCES")"; echo '[]' > "$SOURCES"; }
+  [[ -s $EXTRA ]] && jq -e '.sections | type == "array"' "$EXTRA" >/dev/null 2>&1 \
+    || echo '{"version":2,"sections":[],"sources":{}}' > "$EXTRA"
+}
+
+# The catalog of one source, printed as JSON, or fail with a reason.
+# GitHub sources go through the repository cache (private ones too, with gh).
+fetch_catalog() { # target path
+  local target="$1" sub="$2" slug c file data
+  if slug="$(slug_of "$target")"; then
+    file="${sub:+$sub/}catalog.json"; [[ $sub == *.json ]] && file="$sub"
+    c="$(cache_of "$slug")"
+    if [[ -d $c ]]; then cache_fetch "$slug" || true
+    else cache_ensure "$slug" || { echo "could not reach https://github.com/$slug"; return 1; }; fi
+    data="$(git -C "$c" show "HEAD:$file" 2>/dev/null)" || { echo "$slug has no $file"; return 1; }
+  else
+    data="$(curl -fsL --max-time 20 "$target" 2>/dev/null)" || { echo "could not download $target"; return 1; }
+  fi
+  jq -e '.sections | type == "array"' <<< "$data" >/dev/null 2>&1 || { echo "not a catalog (no sections list)"; return 1; }
+  printf '%s\n' "$data"
+}
+
+# The catalog entries of a source, with the repository they install from.
+source_entries() { # id
+  if [[ $1 == bundled ]]; then
+    jq -c '[.sections[] | select(.repo != null) | . + {source:"bundled"}]' "$CATALOG"
+  else
+    jq -c --arg id "$1" '[.sections[] | select(.source == $id)]' "$EXTRA"
+  fi
+}
+
+# Is a catalog entry installed? Same repo, folder and section, or the same id.
+installed_filter='
+  def norm: (. // "") | sub("\\.git$"; "") | sub("/$"; "");
+  def same($r): (.repo | norm) == ($r.repo | norm) and ((.path // "") == ($r.path // ""))
+                and (((.section // .id) == ($r.section // "")) or (.id == $r.id));
+  . as $e | any($reg[]; . as $r | ($e | same($r)))'
 
 list_sources() {
-  jq -c '{ok:true, sources: ([{id:"bundled", name:"Deck", target:"mutex-solutions/omarchy-deck", builtin:true}] + .)}' "$SOURCES"
+  local reg
+  reg="$(reg_read | jq -c '.sections')"
+  jq -c --argjson reg "$reg" --slurpfile extra "$EXTRA" --slurpfile cat "$CATALOG" '
+    def norm: (. // "") | sub("\\.git$"; "") | sub("/$"; "");
+    def inst: . as $e | any($reg[]; . as $r
+      | ($e.repo | norm) == ($r.repo | norm) and (($e.path // "") == ($r.path // ""))
+        and ((($e.section // $e.id) == ($r.section // "")) or ($e.id == $r.id)));
+    ($extra[0].sources // {}) as $meta
+    | {ok:true, sources: (
+        [ ($cat[0].sections | map(select(.repo != null))) as $es
+          | {id:"bundled", name:"Deck", target:"mutex-solutions/omarchy-deck", path:"",
+             builtin:true, count:($es | length), installed:([$es[] | select(inst)] | length)} ]
+        + map(. as $s
+          | ([$extra[0].sections[] | select(.source == $s.id)]) as $es
+          | $s + {builtin:false, count:($es | length), installed:([$es[] | select(inst)] | length),
+                  fetched:($meta[$s.id].fetched // ""), error:($meta[$s.id].error // "")}) )}' "$SOURCES"
+}
+
+# Fetch one source (or all) into catalog-extra.json. A source that cannot be
+# reached keeps its last entries and records the error.
+sync_sources() { # [id]
+  local only="${1:-}" id target sub data out entries now
+  now="$(date -Iseconds)"
+  while IFS=$'\x1f' read -r id target sub; do
+    [[ -n $id ]] || continue
+    [[ -z $only || $only == "$id" ]] || continue
+    if out="$(fetch_catalog "$target" "$sub")"; then
+      entries="$(jq -c --arg sid "$id" '[.sections[] | select(.repo != null) | . + {source:$sid}]' <<< "$out")"
+      jq -c --arg sid "$id" --argjson add "$entries" --arg now "$now" '
+        .sections = ([.sections[] | select(.source != $sid)] + $add)
+        | .sources[$sid] = {fetched:$now, count:($add | length), error:""}' "$EXTRA" > "$EXTRA.tmp" \
+        && mv "$EXTRA.tmp" "$EXTRA"
+    else
+      jq -c --arg sid "$id" --arg err "$out" '.sources[$sid] = ((.sources[$sid] // {}) + {error:$err})' \
+        "$EXTRA" > "$EXTRA.tmp" && mv "$EXTRA.tmp" "$EXTRA"
+    fi
+  done < <(jq -r '.[] | [.id, .target, (.path // "")] | join("\u001f")' "$SOURCES")
+  # Entries of sources that were removed go too.
+  jq -c --slurpfile src "$SOURCES" '($src[0] | map(.id)) as $ids
+    | .sections |= map(select(.source as $s | $ids | index($s)))
+    | .sources |= with_entries(select(.key as $k | $ids | index($k)))' "$EXTRA" > "$EXTRA.tmp" \
+    && mv "$EXTRA.tmp" "$EXTRA"
 }
 
 cmd_sources() {
-  local target name url data id base k slug="" acc
-  [[ -s $SOURCES ]] && jq -e 'type=="array"' "$SOURCES" >/dev/null 2>&1 || {
-    mkdir -p "$(dirname "$SOURCES")"; echo '[]' > "$SOURCES"; }
+  local target="" sub="" name="" data id base k slug out e entries installed='[]' failed='[]' reg
+  sources_init
   case "$1" in
     sources) list_sources ;;
+
     source-add)
-      target="${2:-}"; name="${3:-}"
-      [[ -n $target ]] || fail "usage: deck-sections source-add <github-url|json-url> [name]"
-      if slug="$(slug_of "$target")"; then
-        url="https://raw.githubusercontent.com/$slug/HEAD/catalog.json"; : "${name:=${slug#*/}}"
-        target="$slug"
-      elif [[ $target =~ ^https:// ]]; then
-        slug=""; url="$target"; : "${name:=$(basename "${target%%\?*}" .json)}"
-      else
-        fail "give a GitHub repository (owner/repo) or an https address"
+      shift
+      while (($# > 0)); do
+        case "$1" in
+          --path) sub="${2-}"; shift 2 ;;
+          --name) name="${2-}"; name_given=1; shift 2 ;;
+          --*)    fail "unknown option $1" ;;
+          *)      if [[ -z $target ]]; then target="$1"; else name="$1"; name_given=1; fi; shift ;;
+        esac
+      done
+      [[ -n $target ]] || fail "usage: deck-sections source-add <owner/repo|github-url|https-url> [--path folder] [--name text]"
+      # …/tree/<branch>/<folder> names the folder too.
+      if [[ $target =~ ^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(tree|blob)/[^/]+/(.+)$ ]]; then
+        target="${BASH_REMATCH[1]}"; [[ -n $sub ]] || sub="${BASH_REMATCH[3]}"
       fi
-      data="$(curl -fsL --max-time 20 "$url" 2>/dev/null)" || {
-        data=""
-        [[ -n $slug ]] && data="$(timeout 20 gh api "repos/$slug/contents/catalog.json" -q .content 2>/dev/null | base64 -d 2>/dev/null)"
-      }
-      jq -e '.sections | type == "array" and length > 0' <<< "$data" >/dev/null 2>&1 \
-        || fail "that address has no catalog of sections (catalog.json with a sections list)"
-      id="$(tr '[:upper:] ' '[:lower:]-' <<< "$name" | tr -cd 'a-z0-9-')"; [[ -n $id ]] || id=source
+      sub="${sub#./}"; sub="${sub%/}"
+      case "/$sub/" in */../*) fail "the folder must be inside the repository" ;; esac
+      if slug="$(slug_of "$target")"; then
+        target="$slug"; : "${name:=${slug#*/}${sub:+/$sub}}"
+      elif [[ $target =~ ^https:// ]]; then
+        [[ -z $sub ]] || fail "a folder only goes with a GitHub repository"
+        : "${name:=$(basename "${target%%\?*}" .json)}"
+      else
+        fail "give a GitHub repository (owner/repo) or an https address of a catalog.json"
+      fi
+      lock
+      jq -e --arg t "$target" --arg p "$sub" 'any(.[]; .target == $t and (.path // "") == $p)' "$SOURCES" >/dev/null \
+        && fail "that source is already added"
+      out="$(fetch_catalog "$target" "$sub")" || fail "$out"
+      jq -e '.sections | length > 0' <<< "$out" >/dev/null || fail "that catalog lists no sections"
+      # The catalog's own name, when it has one, beats one made from the address.
+      if [[ -z ${name_given:-} ]]; then
+        k="$(jq -r '.name // empty' <<< "$out" 2>/dev/null)"; [[ -n $k ]] && name="$k"
+      fi
+      id="$(tr '[:upper:] /' '[:lower:]--' <<< "$name" | tr -cd 'a-z0-9-')"; [[ -n $id ]] || id=source
       base="$id"; k=2
       while [[ $id == bundled ]] || jq -e --arg id "$id" 'any(.[]; .id == $id)' "$SOURCES" >/dev/null; do id="$base-$k"; k=$((k+1)); done
-      jq -c --arg id "$id" --arg name "$name" --arg target "$target" --arg url "$url" \
-        '. + [{id:$id, name:$name, target:$target, url:$url}]' "$SOURCES" > "$SOURCES.tmp" && mv "$SOURCES.tmp" "$SOURCES"
-      "$0" sync >/dev/null 2>&1 || true
+      jq -c --arg id "$id" --arg name "$name" --arg target "$target" --arg path "$sub" \
+        '. + [{id:$id, name:$name, target:$target, path:$path}]' "$SOURCES" > "$SOURCES.tmp" && mv "$SOURCES.tmp" "$SOURCES"
+      sync_sources "$id"
       list_sources ;;
+
     source-remove)
       id="${2:-}"
-      jq -e --arg id "$id" 'any(.[]; .id == $id)' "$SOURCES" >/dev/null || fail "no removable source named $id"
+      [[ $id != bundled ]] || fail "Deck's own catalog cannot be removed"
+      lock
+      jq -e --arg id "$id" 'any(.[]; .id == $id)' "$SOURCES" >/dev/null || fail "no source named $id"
       jq -c --arg id "$id" 'map(select(.id != $id))' "$SOURCES" > "$SOURCES.tmp" && mv "$SOURCES.tmp" "$SOURCES"
-      "$0" sync >/dev/null 2>&1 || true
+      sync_sources "__none__"
       list_sources ;;
-    sync)
-      acc="[]"
-      while IFS=$'\t' read -r id url target; do
-        data="$(curl -fsL --max-time 20 "$url" 2>/dev/null)"
-        if ! jq -e '.sections|type=="array"' <<< "$data" >/dev/null 2>&1 && slug_of "$target" >/dev/null; then
-          data="$(timeout 20 gh api "repos/$target/contents/catalog.json" -q .content 2>/dev/null | base64 -d 2>/dev/null)"
+
+    source-refresh|sync)
+      id="${2:-}"
+      [[ -z $id || $id == bundled ]] || jq -e --arg id "$id" 'any(.[]; .id == $id)' "$SOURCES" >/dev/null \
+        || fail "no source named $id"
+      lock
+      [[ $id == bundled ]] || sync_sources "$id"
+      list_sources ;;
+
+    source-apply)
+      id="${2:-}"; [[ -n $id ]] || fail "usage: deck-sections source-apply <id>"
+      [[ $id == bundled ]] || jq -e --arg id "$id" 'any(.[]; .id == $id)' "$SOURCES" >/dev/null \
+        || fail "no source named $id"
+      lock
+      entries="$(source_entries "$id")"
+      while read -r e; do
+        [[ -n $e ]] || continue
+        reg="$(reg_read | jq -c '.sections')"
+        jq -e --argjson reg "$reg" "$installed_filter" <<< "$e" >/dev/null && continue
+        slug="$(slug_of "$(jq -r .repo <<< "$e")")" || {
+          failed="$(jq -c --argjson e "$e" '. + [{id:$e.id, error:"not a GitHub repository"}]' <<< "$failed")"; continue; }
+        out=""
+        if { [[ -d $(cache_of "$slug") ]] || cache_ensure "$slug"; } \
+           && out="$(install_one "$slug" "$(jq -r '.path // ""' <<< "$e")" "$(jq -r '.section // .id' <<< "$e")" \
+                     "$(jq -r '.sectionFile // ""' <<< "$e")" "" "")"; then
+          installed="$(jq -c --arg id "$(jq -r .id <<< "$out")" '. + [$id]' <<< "$installed")"
+        else
+          failed="$(jq -c --arg id "$(jq -r .id <<< "$e")" --arg why "${out:-could not fetch $slug}" '. + [{id:$id, error:$why}]' <<< "$failed")"
         fi
-        jq -e '.sections|type=="array"' <<< "$data" >/dev/null 2>&1 || continue
-        acc="$(jq -c --argjson add "$(jq -c --arg sid "$id" '[.sections[] | select(.repo != null) | . + {source:$sid}]' <<< "$data")" '. + $add' <<< "$acc")"
-      done < <(jq -r '.[] | [.id, .url, .target] | @tsv' "$SOURCES")
-      jq -nc --argjson s "$acc" '{version:1, sections:$s}' > "$EXTRA.tmp" && mv "$EXTRA.tmp" "$EXTRA"
-      jq -nc --argjson n "$(jq 'length' <<< "$acc")" '{ok:true, entries:$n}' ;;
+      done < <(jq -c '.[]' <<< "$entries")
+      jq -nc --arg id "$id" --argjson i "$installed" --argjson f "$failed" \
+        '{ok:(($f | length) == 0), applied:$id, installed:$i, failed:$f}
+         + (if ($f | length) > 0 then {error:("could not install " + ($f | map(.id) | join(", ")) + ": " + $f[0].error)} else {} end)' ;;
   esac
 }
 
@@ -670,7 +804,7 @@ case "${1:-}" in
   update)   shift; cmd_update "$@" ;;
   remove)   shift; cmd_remove "$@" ;;
   migrate)  cmd_migrate ;;
-  sources|source-add|source-remove|sync) cmd_sources "$@" ;;
-  -h|--help) sed -n '3,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
-  *) fail "usage: deck-sections list|check|install|update|remove|migrate|sources|source-add|source-remove|sync" ;;
+  sources|source-add|source-remove|source-refresh|source-apply|sync) cmd_sources "$@" ;;
+  -h|--help) sed -n '3,48p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+  *) fail "usage: deck-sections list|check|install|update|remove|migrate|sources|source-add|source-remove|source-refresh|source-apply" ;;
 esac
