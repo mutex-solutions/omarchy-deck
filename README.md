@@ -129,6 +129,34 @@ buttons clickable in edit mode; drag it by the grip in its top-left corner.
 A registry entry marked `"hidden": true` is only a default: it can be placed
 from the add page and stays instantiated either way so its page is reachable.
 
+### Presets and sharing
+
+The add page ends with **Share this deck**. Its **Presets** row applies a
+ready-made layout in one press, so a new deck does not have to be built tile by
+tile:
+
+| Preset | What it shows |
+|---|---|
+| Default | the deck as it comes: audio, display, sessions, night light, lid awake, calendar |
+| ThinkPad P1 Gen 7 | the radios as one 2x2 Connectivity block, a 2x2 calendar, airplane and battery |
+| XPS 13 | each radio as its own 1x1 tile, the controls at 2x1, sessions and calendar full width |
+| Connectivity block | the Connectivity block next to the controls |
+
+A preset opens Edit mode with the new grid, so it can be adjusted, saved or
+cancelled. **Export** writes your own deck to `~/.config/deck/deck-layout.json`
+(order, sizes and each added section's repository); **Import** applies a file
+someone else exported and installs the sections it needs first. From a shell:
+
+```bash
+scripts/deck-layout presets              # list them
+scripts/deck-layout import p1-gen7       # a preset, by name
+scripts/deck-layout import ~/their.json  # a shared file
+```
+
+A preset is a file in `presets/` in the format Export writes, plus a `title`
+and a `description`; it may only use built-in sections (`scripts/validate.sh`
+checks).
+
 ## Managing sections
 
 **Sections** (header, next to Edit) lists Deck with its built-in sections as

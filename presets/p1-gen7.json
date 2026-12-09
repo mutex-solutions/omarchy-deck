@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "kind": "deck-layout",
+  "title": "ThinkPad P1 Gen 7",
+  "description": "Laptop with a charge limit: the radios as one 2x2 block, a 2x2 calendar, airplane and battery.",
+  "order": [
+    "audio",
+    "display",
+    "sessions",
+    "nightlight",
+    "lid-awake",
+    "connectivity",
+    "calendar",
+    "airplane",
+    "battery"
+  ],
+  "sections": [
+    {
+      "id": "audio",
+      "title": "Audio",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "display",
+      "title": "Display",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "sessions",
+      "title": "Sessions",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "nightlight",
+      "title": "Night light",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "lid-awake",
+      "title": "Lid Awake",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "connectivity",
+      "title": "Connectivity",
+      "span": 2,
+      "rows": 2,
+      "builtin": true
+    },
+    {
+      "id": "calendar",
+      "title": "Calendar",
+      "span": 2,
+      "rows": 2,
+      "builtin": true
+    },
+    {
+      "id": "airplane",
+      "title": "Airplane",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "battery",
+      "title": "Battery",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    }
+  ]
+}

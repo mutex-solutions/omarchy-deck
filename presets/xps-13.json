@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "kind": "deck-layout",
+  "title": "XPS 13",
+  "description": "Each radio as its own small tile, then the controls, with sessions and calendar full width.",
+  "order": [
+    "wifi",
+    "bluetooth",
+    "tailscale",
+    "airplane",
+    "nightlight",
+    "audio",
+    "display",
+    "lid-awake",
+    "sessions",
+    "calendar"
+  ],
+  "sections": [
+    {
+      "id": "wifi",
+      "title": "Wi-Fi",
+      "span": 1,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "bluetooth",
+      "title": "Bluetooth",
+      "span": 1,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "tailscale",
+      "title": "Tailscale",
+      "span": 1,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "airplane",
+      "title": "Airplane",
+      "span": 1,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "nightlight",
+      "title": "Night light",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "audio",
+      "title": "Audio",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "display",
+      "title": "Display",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "lid-awake",
+      "title": "Lid Awake",
+      "span": 2,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "sessions",
+      "title": "Sessions",
+      "span": 4,
+      "rows": 1,
+      "builtin": true
+    },
+    {
+      "id": "calendar",
+      "title": "Calendar",
+      "span": 4,
+      "rows": 1,
+      "builtin": true
+    }
+  ]
+}
