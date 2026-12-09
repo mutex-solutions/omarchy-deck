@@ -618,7 +618,8 @@ Panel {
     if (sectionId) cmd = cmd.concat(["--section-id", String(sectionId)])
     if (title) cmd = cmd.concat(["--title", String(title)])
     // A catalog entry can name a folder inside its repository.
-    if (path) cmd = cmd.concat(["--path", String(path)])
+    path = String(path || "").trim()
+    if (path !== "") cmd = cmd.concat(["--path", path])
     if (url !== "") cmd.push(url)
     installProc.command = cmd
     installProc.running = true
@@ -951,6 +952,11 @@ Panel {
       root.beginEdit()
       root.view = "catalog"
       root.installSection(String(url), "", "", "")
+    }
+    function installPath(url: string, path: string) {
+      root.beginEdit()
+      root.view = "catalog"
+      root.installSection(String(url), "", "", "", String(path))
     }
     function manageSections() {
       root.closePage()
@@ -1399,7 +1405,7 @@ Panel {
       anchors.fill: parent
       // Text entry belongs to the section, not to Deck's spatial cursor. Pages
       // expose keyboardEditing while one of their inputs owns focus.
-      blocked: repoField.activeFocus || shareField.activeFocus || manage.keyboardEditing
+      blocked: repoField.activeFocus || repoPathField.activeFocus || shareField.activeFocus || manage.keyboardEditing
         || (pageLoader.item && pageLoader.item.keyboardEditing === true)
       reorderable: root.editing && !root.pageOpen && root.view === "grid"
       onMoveRequested: function(dx, dy) {
@@ -1726,7 +1732,7 @@ Panel {
         installStatus: root.installStatus
         installError: root.installError
         onBack: root.view = "grid"
-        onInstallRequested: function(url) { root.installSection(url, "", "", "") }
+        onInstallRequested: function(url, path) { root.installSection(url, "", "", "", path) }
         onRegistryChanged: root.reloadRegistry()
         onVisibleChanged: if (visible) refresh()
       }
@@ -2110,7 +2116,7 @@ Panel {
           id: repoField
           width: parent.width
           height: Style.space(28)
-          placeholderText: strings.t("deck.httpsGithubComUserOmarchyPlugin")
+          placeholderText: "github.com/owner/repo"
           placeholderTextColor: Util.alpha(Color.foreground, 0.35)
           color: Color.foreground
           font.family: Style.font.family
@@ -2122,11 +2128,41 @@ Panel {
             border.color: Util.alpha(Color.foreground, 0.22)
             radius: Style.cornerRadius
           }
-          onAccepted: root.installSection(text, "", "", "")
+          onAccepted: root.installSection(text, "", "", "", repoPathField.text)
           Keys.priority: Keys.BeforeItem
           Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Escape) {
               repoField.focus = false
+              root.view = "grid"
+              root.chooserId = ""
+              event.accepted = true
+            }
+          }
+        }
+
+        // Optional: the folder inside the repository that holds the section.
+        // Empty means the root, or the folder a …/tree/<branch>/<folder> link names.
+        TextField {
+          id: repoPathField
+          width: parent.width
+          height: Style.space(28)
+          placeholderText: "Folder in the repository (optional), e.g. sections/weather"
+          placeholderTextColor: Util.alpha(Color.foreground, 0.35)
+          color: Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          selectByMouse: true
+          background: Rectangle {
+            color: Util.alpha(Color.foreground, 0.05)
+            border.width: 1
+            border.color: Util.alpha(Color.foreground, 0.22)
+            radius: Style.cornerRadius
+          }
+          onAccepted: root.installSection(repoField.text, "", "", "", text)
+          Keys.priority: Keys.BeforeItem
+          Keys.onPressed: function(event) {
+            if (event.key === Qt.Key_Escape) {
+              repoPathField.focus = false
               root.view = "grid"
               root.chooserId = ""
               event.accepted = true
@@ -2167,7 +2203,7 @@ Panel {
               enabled: !root.installing && repoField.text.trim() !== ""
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
-              onClicked: root.installSection(repoField.text, "", "", "")
+              onClicked: root.installSection(repoField.text, "", "", "", repoPathField.text)
             }
           }
 

@@ -20,7 +20,7 @@ Column {
   property string installError: ""
 
   signal back()
-  signal installRequested(string url)
+  signal installRequested(string url, string path)
   signal registryChanged()
 
   property var sections: []
@@ -35,7 +35,7 @@ Column {
   property bool sourcesBusy: false
 
   readonly property string helper: pluginDir + "/scripts/deck-sections"
-  readonly property bool keyboardEditing: urlField.activeFocus || sourceField.activeFocus
+  readonly property bool keyboardEditing: urlField.activeFocus || pathField.activeFocus || sourceField.activeFocus
 
   // Deck itself first (kind "host"), then every section on its own row: each
   // has its own version, its own update and its own Remove, whether it came
@@ -521,8 +521,17 @@ Column {
 
   Entry {
     id: urlField
-    placeholder: strings.t("deck.httpsGithubComUserOmarchyPlugin")
-    onAccepted: if (!mg.installing && text.trim() !== "") mg.installRequested(text.trim())
+    placeholder: "github.com/owner/repo"
+    onAccepted: if (!mg.installing && text.trim() !== "") mg.installRequested(text.trim(), pathField.text.trim())
+  }
+
+  // Optional: the folder inside the repository that holds the section
+  // (deck.json or deck/Section.qml). Empty means the repository root, or the
+  // folder a …/tree/<branch>/<folder> link already names.
+  Entry {
+    id: pathField
+    placeholder: "Folder in the repository (optional), e.g. sections/weather"
+    onAccepted: if (!mg.installing && urlField.text.trim() !== "") mg.installRequested(urlField.text.trim(), text.trim())
   }
 
   Item {
@@ -535,7 +544,7 @@ Column {
       anchors.verticalCenter: parent.verticalCenter
       label: mg.installing ? "Installing…" : "Install"
       enabled: !mg.installing && urlField.text.trim() !== ""
-      onPicked: mg.installRequested(urlField.text.trim())
+      onPicked: mg.installRequested(urlField.text.trim(), pathField.text.trim())
     }
 
     Text {
