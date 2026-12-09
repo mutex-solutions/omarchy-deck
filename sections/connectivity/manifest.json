@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "mutex-solutions.connectivity",
+  "name": "Connectivity",
+  "version": "0.1.10",
+  "author": "mutex-solutions",
+  "license": "MIT",
+  "description": "Wi-Fi, Bluetooth, Tailscale and airplane mode as one bar popup, or an optional 2x2 block in Deck.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Connectivity",
+    "description": "Radios at a glance",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
