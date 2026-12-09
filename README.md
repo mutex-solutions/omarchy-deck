@@ -204,4 +204,4 @@ and their lookups inside QML bindings.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE): the few third-party parts it lists stay under MIT.

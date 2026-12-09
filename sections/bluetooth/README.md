@@ -39,4 +39,4 @@ Omarchy 4.x with BlueZ.
 
 ## Licence
 
-MIT, as Deck.
+Apache-2.0, as Deck.

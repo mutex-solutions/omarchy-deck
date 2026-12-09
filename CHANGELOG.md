@@ -44,6 +44,9 @@ of them.
   `install-bundle.sh` is gone: `omarchy plugin add …/omarchy-deck` is the whole
   install. Wi-Fi, Bluetooth, Tailscale, Connectivity, Airplane and Battery
   start hidden; place them from the Add page.
+- **Apache License 2.0.** Deck and every section are relicensed from MIT to
+  Apache-2.0 (`LICENSE`, `manifest.json`). `NOTICE` lists the third-party parts
+  that stay under MIT: the calendar's Google backend and the Tailscale mark.
 - **Presets.** The Share area of the add page lists layouts shipped in
   `presets/` (Default, ThinkPad P1 Gen 7, XPS 13, Connectivity block); one
   press applies one in Edit mode. `deck-layout presets` lists them and

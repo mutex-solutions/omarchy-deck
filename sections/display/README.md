@@ -195,4 +195,4 @@ Omarchy 4.x, Hyprland, `brightnessctl`.
 
 ## Licence
 
-MIT, as Deck.
+Apache-2.0, as Deck.

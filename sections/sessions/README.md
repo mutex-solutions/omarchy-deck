@@ -44,4 +44,4 @@ and pick Sessions.
 
 ## Licence
 
-MIT, as Deck.
+Apache-2.0, as Deck.
