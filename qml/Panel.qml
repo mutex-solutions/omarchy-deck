@@ -92,6 +92,10 @@ Panel {
   property string _shareOut: ""
   property string _shareErr: ""
   readonly property string sharePathDefault: Quickshell.env("HOME") + "/.config/deck/deck-layout.json"
+  // Layouts shipped in presets/, listed by `deck-layout presets` the first time
+  // the Sections page opens. Each imports like a shared file.
+  property var presets: []
+  property string presetHint: ""
 
   readonly property string layoutPath: Quickshell.env("HOME") + "/.config/deck/layout.json"
 
@@ -704,6 +708,8 @@ Panel {
   // full previews for one control. Editing is a place you go, not a mode the
   // grid wears.
   property string view: "grid"
+  onViewChanged: if (view === "catalog" && presets.length === 0 && !presetsProc.running)
+    presetsProc.running = true
   // Nothing on the grid is mutable unless this is on: no x, no drag, no +.
   property bool editing: false
   property bool editDirty: false
@@ -1023,6 +1029,22 @@ Panel {
       var message = result && result.error ? String(result.error)
         : (root._installErr || root._installOut || "Install failed")
       root.installError = message.trim()
+    }
+  }
+
+  Process {
+    id: presetsProc
+    command: ["bash", root.pluginDir + "/scripts/deck-layout", "presets"]
+
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var result = JSON.parse(String(text || "{}"))
+          root.presets = result && result.ok === true && Array.isArray(result.presets)
+            ? result.presets : []
+        } catch (e) { root.presets = [] }
+      }
     }
   }
 
@@ -2099,6 +2121,59 @@ Panel {
           }
         }
 
+        // Shipped layouts: one press applies one, the same as importing a
+        // shared file (Edit mode opens so it can be adjusted or cancelled).
+        Flow {
+          width: parent.width
+          spacing: Style.space(6)
+          visible: root.presets.length > 0
+
+          Text {
+            height: Style.space(20)
+            verticalAlignment: Text.AlignVCenter
+            text: "Presets"
+            color: Util.alpha(Color.foreground, 0.55)
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+
+          Repeater {
+            model: root.presets
+
+            Rectangle {
+              required property var modelData
+              width: presetText.implicitWidth + Style.space(16)
+              height: Style.space(20)
+              radius: Style.cornerRadius
+              color: presetMouse.containsMouse && !root.sharing
+                ? Util.alpha(Color.accent, Style.hoverFillAlpha) : "transparent"
+              border.width: 1
+              border.color: Util.alpha(Color.foreground, 0.3)
+              opacity: root.sharing ? 0.5 : 1.0
+
+              Text {
+                id: presetText
+                anchors.centerIn: parent
+                text: String(modelData.title || modelData.id)
+                color: Color.foreground
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+              }
+
+              MouseArea {
+                id: presetMouse
+                anchors.fill: parent
+                enabled: !root.sharing
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.importLayout(String(modelData.path))
+                onContainsMouseChanged: root.presetHint = containsMouse
+                  ? String(modelData.description || "") : ""
+              }
+            }
+          }
+        }
+
         TextField {
           id: shareField
           width: parent.width
@@ -2160,8 +2235,9 @@ Panel {
             anchors.leftMargin: Style.space(8)
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: root.shareError !== "" ? root.shareError : root.shareStatus
-            color: root.shareError !== "" ? Color.urgent
+            text: root.presetHint !== "" ? root.presetHint
+              : root.shareError !== "" ? root.shareError : root.shareStatus
+            color: root.presetHint === "" && root.shareError !== "" ? Color.urgent
               : Util.alpha(Color.foreground, 0.55)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
@@ -2173,7 +2249,7 @@ Panel {
           width: parent.width
           wrapMode: Text.Wrap
           text: "Export writes the order, sizes and each section's repository. "
-            + "Import installs what is missing and applies the deck."
+            + "Import, or a preset, installs what is missing and applies the deck."
           color: Util.alpha(Color.foreground, 0.35)
           font.family: Style.font.family
           font.pixelSize: Style.font.caption

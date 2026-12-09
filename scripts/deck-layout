@@ -3,7 +3,8 @@
 # Export or import a shareable Deck layout.
 #
 #   deck-layout export [path]     default: ~/.config/deck/deck-layout.json
-#   deck-layout import <path>
+#   deck-layout import <path|preset>
+#   deck-layout presets           the layouts shipped in presets/
 #
 # The file carries the sections that are on the deck, their order and sizes,
 # and each section's git repository. Import installs and registers anything
@@ -22,6 +23,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ADD="$SCRIPT_DIR/deck-add-section"
 BUNDLED="$SCRIPT_DIR/../sections.json"
 DEFAULT_OUT="${XDG_CONFIG_HOME:-$HOME/.config}/deck/deck-layout.json"
+PRESETS="$(cd -- "$SCRIPT_DIR/.." && pwd)/presets"
 
 fail() { jq -nc --arg error "$1" '{ok:false,error:$error}' 2>/dev/null \
   || printf '{"ok":false,"error":"%s"}\n' "$1"; exit 1; }
@@ -114,6 +116,10 @@ case "$cmd" in
   import)
     IN="${2:-}"
     [[ -n $IN ]] || fail "an import path is required"
+    # A bare name is a shipped preset: `deck-layout import p1-gen7`.
+    if [[ ! -f $IN && $IN != */* && -f "$PRESETS/${IN%.json}.json" ]]; then
+      IN="$PRESETS/${IN%.json}.json"
+    fi
     [[ -f $IN ]] || fail "no such file: $IN"
     jq -e '.kind == "deck-layout" and (.sections | type == "array")' "$IN" >/dev/null 2>&1 \
       || fail "not a Deck layout file"
@@ -191,8 +197,25 @@ case "$cmd" in
         imported: ($imported | map(.id)), installed:$installed, missing:$missing}'
     ;;
 
+  presets)
+    # One object: every preset's id (file name), title, description, the
+    # sections it shows and its absolute path, sorted with Default first.
+    shopt -s nullglob
+    files=("$PRESETS"/*.json)
+    if (( ${#files[@]} == 0 )); then
+      jq -nc '{ok:true, presets:[]}'
+    else
+      for f in "${files[@]}"; do
+        jq -c --arg path "$f" --arg id "$(basename "$f" .json)" '
+          select(.kind == "deck-layout" and (.sections | type == "array"))
+          | {id:$id, path:$path, title:(.title // $id), description:(.description // ""),
+             sections:[.sections[].id]}' "$f" 2>/dev/null || true
+      done | jq -sc '{ok:true, presets: sort_by(if .id == "default" then "" else .title end)}'
+    fi
+    ;;
+
   -h|--help|"")
-    sed -n '3,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '3,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     ;;
   *)
     fail "unknown action: $cmd"

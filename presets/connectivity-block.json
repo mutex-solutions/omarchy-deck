@@ -1,7 +1,6 @@
 {
   "version": 1,
   "kind": "deck-layout",
-  "exported": "2026-10-21T01:30:46+07:00",
   "order": [
     "connectivity",
     "audio",
@@ -53,5 +52,7 @@
       "rows": 1,
       "builtin": true
     }
-  ]
+  ],
+  "title": "Connectivity block",
+  "description": "The radios as one 2x2 block next to the controls."
 }

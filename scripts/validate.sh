@@ -30,6 +30,18 @@ while IFS=$'\x1f' read -r sid file page; do
 done < <(jq -r '.sections[] | [.id, .file, (.page // "")] | join("\u001f")' sections.json)
 jq -e '.sections | type == "array"' catalog.json >/dev/null || { echo "catalog.json has no sections list" >&2; exit 1; }
 
+# Presets are layouts of built-in sections only, with a title for their chip.
+for f in presets/*.json; do
+  bad=$(jq -r --slurpfile reg sections.json '
+    ($reg[0].sections | map(.id)) as $ids
+    | if .kind != "deck-layout" or (.sections | type) != "array" then "not a deck-layout"
+      elif (.title // "") == "" then "no title"
+      else ([.sections[] | select(.builtin != true or (.id as $i | $ids | index($i)) == null) | .id]
+            | if length > 0 then "unknown or non-built-in sections: " + join(", ") else empty end)
+      end' "$f") || bad="invalid JSON"
+  [ -z "$bad" ] || { echo "$f: $bad" >&2; exit 1; }
+done
+
 # A section folder is not a plugin: a manifest there would make it look like one.
 stray=$(find sections -mindepth 2 -maxdepth 2 -name manifest.json | head -1)
 [ -z "$stray" ] || { echo "$stray: sections are not plugins and carry no manifest" >&2; exit 1; }

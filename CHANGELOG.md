@@ -13,6 +13,10 @@ of them.
   `install-bundle.sh` is gone: `omarchy plugin add …/omarchy-deck` is the whole
   install. Wi-Fi, Bluetooth, Tailscale, Connectivity, Airplane and Battery
   start hidden; place them from the Add page.
+- **Presets.** The Share area of the add page lists layouts shipped in
+  `presets/` (Default, ThinkPad P1 Gen 7, XPS 13, Connectivity block); one
+  press applies one in Edit mode. `deck-layout presets` lists them and
+  `deck-layout import <name>` takes a preset by name.
 - **Sections are no longer bar widgets.** Each section's `manifest.json` and
   `Panel.qml` are removed: Omarchy installs one plugin per repository, so a
   folder cannot be one. Lid Awake's indicator-cluster installer
