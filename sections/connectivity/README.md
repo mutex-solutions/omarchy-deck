@@ -12,9 +12,10 @@ the grid; place them from **Edit → + Add**.
 
 ## In Deck
 
-Built into [Deck](../../README.md): installing Deck installs this section, and
-it lives in `sections/connectivity/`. If it is not on the grid, press **Edit → + Add**
-and pick Connectivity.
+One of [Deck](../../README.md)'s default sections. Deck installs it on its own into
+`~/.local/share/deck/sections/connectivity/`, from `sections/connectivity/` in this repository, and
+updates or removes it on its own from **Sections**. If it is not on the grid, press
+**Edit → + Add** and pick Connectivity.
 
 ## How it is built
 

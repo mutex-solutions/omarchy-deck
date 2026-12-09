@@ -19,72 +19,83 @@
     {
       "id": "wifi",
       "title": "Wi-Fi",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/wifi",
       "span": 1,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "bluetooth",
       "title": "Bluetooth",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/bluetooth",
       "span": 1,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "tailscale",
       "title": "Tailscale",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/tailscale",
       "span": 1,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "airplane",
       "title": "Airplane",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/connectivity",
+      "section": "airplane",
       "span": 1,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "nightlight",
       "title": "Night light",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/nightlight",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "audio",
       "title": "Audio",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/audio",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "display",
       "title": "Display",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/display",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "lid-awake",
       "title": "Lid Awake",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/lid-awake",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "sessions",
       "title": "Sessions",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/sessions",
       "span": 4,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "calendar",
       "title": "Calendar",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/calendar",
       "span": 4,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     }
   ]
 }

@@ -1,0 +1,15 @@
+{
+  "version": "0.3.3",
+  "sections": [
+    {
+      "id": "calendar",
+      "title": "Calendar",
+      "icon": "󰃭",
+      "description": "Upcoming events, reminders and a month view from Google Calendar",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 4,
+      "rows": 1
+    }
+  ]
+}

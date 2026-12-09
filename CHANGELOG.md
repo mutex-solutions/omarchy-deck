@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.12.0
+
+**Every section is its own again.** Each one is installed, versioned, updated
+and removed on its own, whether it comes from a whole repository or a folder
+inside one. The code stays in one repository; what changed is how it is
+installed.
+
+- **One folder per section.** Sections are copied into
+  `~/.local/share/deck/sections/<id>/` from a bare cache per repository
+  (`~/.local/share/deck/repos/`). `~/.config/deck/sections.json` lists every
+  section, Deck's own included, with its repo, path, commit and version.
+- **`deck.json` per folder** gives a section its id, title, size and its own
+  version. Deck's root `sections.json` is gone; `catalog.json` lists Deck's
+  sections by repo + path, and `"default": true` installs them on first run.
+- **Updates per section.** A section has an update only when its own folder
+  changed upstream. One fetch per repository serves all its sections. Update
+  refuses a copy edited by hand (`--force` drops the edits).
+- **Sections page:** Deck, then one row per section with its version, origin,
+  Update and Remove. A removed default section stays on the Add page.
+- **Migration** is automatic: Deck runs `deck-sections migrate` when the
+  registry is from an older Deck. 0.11.0's sections, the old per-section
+  plugins, and sections added from repositories (0.11.0's full clones) are all
+  reinstalled the new way, keeping the grid.
+- **Presets and exported layouts** name each section's repo and folder, so
+  importing one reinstalls anything missing.
+
 ## 0.11.0
 
 **One repository.** The sections that lived in eleven repositories of their own

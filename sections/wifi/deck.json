@@ -1,0 +1,16 @@
+{
+  "version": "0.1.1",
+  "sections": [
+    {
+      "id": "wifi",
+      "title": "Wi-Fi",
+      "icon": "󰤨",
+      "description": "Networks, scanning and the current connection",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 1,
+      "hidden": true
+    }
+  ]
+}

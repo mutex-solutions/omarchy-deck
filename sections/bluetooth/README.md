@@ -4,9 +4,10 @@ Bluetooth state, devices and pairing for Omarchy. A section of [Deck](../../READ
 
 ## In Deck
 
-Built into [Deck](../../README.md): installing Deck installs this section, and
-it lives in `sections/bluetooth/`. If it is not on the grid, press **Edit → + Add**
-and pick Bluetooth.
+One of [Deck](../../README.md)'s default sections. Deck installs it on its own into
+`~/.local/share/deck/sections/bluetooth/`, from `sections/bluetooth/` in this repository, and
+updates or removes it on its own from **Sections**. If it is not on the grid, press
+**Edit → + Add** and pick Bluetooth.
 
 ## How it is built
 

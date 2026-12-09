@@ -1,0 +1,15 @@
+{
+  "version": "0.4.1",
+  "sections": [
+    {
+      "id": "display",
+      "title": "Display",
+      "icon": "☼",
+      "description": "Arrangement, resolution, scale, rate and brightness",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 1
+    }
+  ]
+}

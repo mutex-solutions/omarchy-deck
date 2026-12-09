@@ -1,0 +1,15 @@
+{
+  "version": "0.1.5",
+  "sections": [
+    {
+      "id": "sessions",
+      "title": "Sessions",
+      "icon": "▤",
+      "description": "Move windows, workspaces and sessions between displays",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 1
+    }
+  ]
+}

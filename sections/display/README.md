@@ -4,9 +4,10 @@ Monitors, their arrangement, and brightness, for Omarchy, as a section of [Deck]
 
 ## In Deck
 
-Built into [Deck](../../README.md): installing Deck installs this section, and
-it lives in `sections/display/`. If it is not on the grid, press **Edit → + Add**
-and pick Display.
+One of [Deck](../../README.md)'s default sections. Deck installs it on its own into
+`~/.local/share/deck/sections/display/`, from `sections/display/` in this repository, and
+updates or removes it on its own from **Sections**. If it is not on the grid, press
+**Edit → + Add** and pick Display.
 
 ## What the page does
 
@@ -156,7 +157,7 @@ and asks again only after about five minutes (`auth_admin_keep`). Install the
 root half once; the button is hidden until then:
 
 ```bash
-bash ~/.config/omarchy/plugins/mutex-solutions.deck/sections/display/scripts/install-redetect.sh
+bash ~/.local/share/deck/sections/display/scripts/install-redetect.sh
 # --remove to uninstall
 ```
 

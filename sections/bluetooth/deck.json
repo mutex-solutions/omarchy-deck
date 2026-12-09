@@ -1,0 +1,16 @@
+{
+  "version": "0.1.2",
+  "sections": [
+    {
+      "id": "bluetooth",
+      "title": "Bluetooth",
+      "icon": "󰂯",
+      "description": "Devices, pairing and audio routing",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 1,
+      "hidden": true
+    }
+  ]
+}

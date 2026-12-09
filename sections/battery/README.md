@@ -23,11 +23,12 @@ so. Checked on a ThinkPad P1 Gen 7.
 
 ## In Deck
 
-Built into [Deck](../../README.md) and off the grid by default: press
+One of [Deck](../../README.md)'s default sections, installed on its own into
+`~/.local/share/deck/sections/battery/` and off the grid by default: press
 **Edit → + Add** and pick Battery. Then, once, from the page or a terminal:
 
 ```bash
-bash ~/.config/omarchy/plugins/mutex-solutions.deck/sections/battery/scripts/install-helper.sh   # needs sudo
+bash ~/.local/share/deck/sections/battery/scripts/install-helper.sh   # needs sudo
 ```
 
 Writing a threshold needs root. `install-helper.sh` installs

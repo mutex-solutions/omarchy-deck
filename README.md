@@ -4,13 +4,15 @@ A pluggable control surface for the Omarchy bar. One icon opens a panel of
 tiles; **click toggles, hold opens that tile's page.**
 
 Deck is an Omarchy **plugin**. What it hosts are **sections**: plain QML
-components listed in `sections.json`. A section is not a plugin. It has no
-manifest, Omarchy never discovers it, and only Deck reads it. The full interface
+components, each installed on its own from a GitHub repository or from a folder
+inside one, with its own version, update and remove. A section is not a plugin:
+Omarchy never discovers it, and only Deck reads it. The full interface
 is in [`docs/CONTRACT.md`](docs/CONTRACT.md).
 
 ## What is in the box
 
-Every section lives in this repository, one folder each:
+Deck's own sections live in this repository, one folder each, and are installed
+on first run:
 
 | Section | Folder | On the grid by default |
 |---|---|---|
@@ -27,7 +29,7 @@ Every section lives in this repository, one folder each:
 | Battery: charge limit | [`sections/battery`](sections/battery) | no |
 
 Sections that start off the grid are one tap away on the Add page. Each folder
-has its own README and CHANGELOG.
+has its own README, CHANGELOG and `deck.json` (its id, title, size and version).
 
 ## Install
 
@@ -35,29 +37,31 @@ has its own README and CHANGELOG.
 omarchy plugin add https://github.com/mutex-solutions/omarchy-deck --enable
 ```
 
-That is the whole install: every section above comes with it, and
-`omarchy plugin update mutex-solutions.deck` updates all of them. The panel
-appears in the bar as `▦`.
+On first run Deck installs every section above, each on its own, into
+`~/.local/share/deck/sections/<id>/`. The panel appears in the bar as `▦`.
+`omarchy plugin update mutex-solutions.deck` updates Deck itself; each section
+is updated, or removed, from **Sections** (below).
 
 A few sections need a one-time system step, which their page offers when it is
 missing: Battery's charge-limit helper and Display's re-detect helper (each a
 polkit action, installed with `sudo`), and Calendar's Google sign-in through
 `gws`.
 
-### Coming from the separate repositories
+### Coming from an older Deck
 
 Deck 0.10 and earlier installed each section as its own plugin
-(`mutex-solutions.audio`, …) and wrote their paths into
-`~/.config/deck/sections.json`. After updating Deck, run once:
+(`mutex-solutions.audio`, …); 0.11.0 carried them inside Deck. Deck sets up the
+new layout by itself on its next start; to do it by hand:
 
 ```bash
 ~/.config/omarchy/plugins/mutex-solutions.deck/scripts/deck-sections migrate
 omarchy restart shell
 ```
 
-It drops those registry entries (keeping which sections were on the grid) and
-removes the old per-section plugins. A plugin clone with local changes is left
-alone.
+It installs each section on its own (keeping which ones were on the grid),
+reinstalls sections that were added from other repositories the same way, and
+removes the old per-section plugins. A plugin or clone with local changes is
+left alone.
 
 ### Where the icon sits
 
@@ -130,32 +134,60 @@ scripts/deck-layout import ~/their.json  # a shared file
 ```
 
 A preset is a file in `presets/` in the format Export writes, plus a `title`
-and a `description`; it may only use built-in sections (`scripts/validate.sh`
+and a `description`. Every section in it names its repository and folder, so a
+preset also reinstalls a section that was removed (`scripts/validate.sh`
 checks).
 
 ## Managing sections
 
-**Sections** (header, next to Edit) lists Deck with its built-in sections as
-one row, then each section added from another repository, with its version and
-whether GitHub has a newer one. **Reload** re-reads the registry and re-checks.
-**Update** pulls (a clone with local changes is refused); **Remove** takes an
-added section off the deck and deletes its clone. Built-in sections are taken
-off the grid with `×` in Edit instead. Paste a GitHub link on the same page to
-add a section.
+**Sections** (header, next to Edit) lists Deck, then every section on its own
+row: its version, where it comes from, and whether its repository has something
+newer. A section is only offered an update when **its own folder** changed, so
+two sections from one repository update independently.
 
-### Adding a section
+- **Update** installs that section's latest copy. A copy edited by hand is
+  refused (`deck-sections update <id> --force` drops the edits).
+- **Remove** deletes the section and its place on the grid. Deck's own sections
+  stay on the Add page, so a removed one is one press away.
+- **Reload** re-reads the registry and checks again.
 
-1. Copy [`sections/example`](sections/example) to `sections/<name>` and change
-   the five members in `deck/Section.qml`.
+### Adding a section from GitHub
+
+A section is a folder with `deck.json` (or just `deck/Section.qml`). It can be a
+whole repository or a folder inside one; paste either link on **Sections**, or:
+
+```bash
+S=~/.config/omarchy/plugins/mutex-solutions.deck/scripts
+$S/deck-add-section https://github.com/acme/omarchy-weather                 # the repository root
+$S/deck-add-section https://github.com/acme/deck-extras --path sections/sky  # a folder in it
+$S/deck-add-section https://github.com/acme/deck-extras/tree/main/sections/sky
+$S/deck-sections list                                                         # what is installed
+```
+
+Each repository is fetched once into `~/.local/share/deck/repos/` (a bare
+cache), and the section's folder is copied from it into
+`~/.local/share/deck/sections/<id>/`. `~/.config/deck/sections.json` records the
+repository, folder, commit and version. If the id is already taken by another
+section, the new one becomes `<owner>.<id>`. Private repositories work through
+your `gh` login.
+
+### Writing a section
+
+1. Copy [`sections/example`](sections/example) to `sections/<name>`, change the
+   five members in `deck/Section.qml`, and set `deck.json` (id, title, icon,
+   description, files, default size, version).
 2. Optional: edit `deck/Page.qml` for a detail view, or delete it.
-3. Add an entry to `sections.json` (`bash scripts/validate.sh` checks it).
-4. `omarchy restart shell`.
+3. To offer it on the Add page, add it to `catalog.json` with `repo` and `path`
+   (and `"default": true` to install it on first run). `bash scripts/validate.sh`
+   checks both files.
 
 The host does not change. If adding a section ever requires editing `qml/`, the
 contract is wrong. That is the property this repo exists to protect.
 
 To publish a section without sending it here, put the same folder in a
-repository of your own and add it with `deck-add-section` (above).
+repository of your own, as its root or a folder in it, and add it as above. A
+repository with a `catalog.json` of the same shape can be added on **Sections**
+as a source, so its sections appear on the Add page.
 
 ## What the host does and does not do
 

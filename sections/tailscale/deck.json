@@ -1,0 +1,16 @@
+{
+  "version": "0.1.1",
+  "sections": [
+    {
+      "id": "tailscale",
+      "title": "Tailscale",
+      "icon": "⬡",
+      "description": "Tailnet status, machines, exit nodes and accounts",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 1,
+      "hidden": true
+    }
+  ]
+}

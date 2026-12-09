@@ -34,26 +34,10 @@ Column {
 
   readonly property string helper: pluginDir + "/scripts/deck-sections"
 
-  // The built-in sections are folders of Deck and update with it, so they
-  // collapse into one row; sections added from other repositories follow.
-  readonly property var rows: {
-    var out = []
-    var builtins = mg.sections.filter(function(s) { return s.builtin === true })
-    if (builtins.length > 0) {
-      var b = builtins[0]
-      out.push(Object.assign({}, b, {
-        id: "deck",
-        updateId: String(b.id),
-        title: "Deck  ·  " + builtins.length + " built-in sections",
-        removable: false
-      }))
-    }
-    mg.sections.forEach(function(s) {
-      if (s.builtin !== true)
-        out.push(Object.assign({}, s, { updateId: String(s.id), removable: true }))
-    })
-    return out
-  }
+  // Deck itself first (kind "host"), then every section on its own row: each
+  // has its own version, its own update and its own Remove, whether it came
+  // from a whole repository or a folder inside one.
+  readonly property var rows: mg.sections
 
   spacing: Style.space(4)
 
@@ -86,17 +70,32 @@ Column {
     sourcesProc.running = true
   }
 
+  // Where a section comes from: owner/repo, plus the folder when it is one.
+  // Deck's own sections only need the folder; others name their repository.
+  readonly property string hostSlug: {
+    for (var i = 0; i < sections.length; i++)
+      if (sections[i].kind === "host") return String(sections[i].slug || "")
+    return ""
+  }
+  function originText(s) {
+    if (s.kind === "host") return ""
+    if (!s.slug) return s.kind === "plugin" ? "plugin" : "local"
+    if (s.slug === hostSlug && s.path) return s.path
+    return s.slug + (s.path ? "/" + s.path : "")
+  }
+
   function statusText(s) {
-    // A section cloned from a repository without a manifest is versioned by commit.
-    var isCommit = s.kind === "source" && s.version !== "" && String(s.version).indexOf(".") < 0
-    var v = s.version === "" ? "no version" : (isCommit ? "@" + s.version : "v" + s.version)
+    var v = String(s.versionLabel || "") || "no version"
     var out
     if (s.state === "latest") out = v + "  ·  latest"
-    else if (s.state === "update") out = v + "  →  " + (isCommit ? "@" : "v") + s.latest
+    else if (s.state === "update") out = v + "  →  " + String(s.latestLabel || "newer")
     else if (s.state === "ahead") out = v + "  ·  ahead of GitHub"
     else if (s.state === "unknown") out = v + "  ·  could not check"
+    else if (s.state === "gone") out = v + "  ·  no longer in its repository"
     else if (s.state === "local") out = v + "  ·  local"
     else out = v
+    var from = originText(s)
+    if (from !== "") out += "  ·  " + from
     if (s.dirty === true) out += "  ·  edited here"
     return out
   }
@@ -443,7 +442,7 @@ Column {
           visible: row.modelData.state === "update"
           label: mg.busyId === row.modelData.id ? "Updating…" : "Update"
           primary: true
-          onPicked: mg.act(["update", row.modelData.updateId], row.modelData.id)
+          onPicked: mg.act(["update", row.modelData.id], row.modelData.id)
         }
 
         Chip {
@@ -453,10 +452,9 @@ Column {
           onPicked: {
             if (row.armed) {
               mg.armedId = ""
-              // A clone under ~/.local/share/deck/sources only exists for Deck,
-              // so it goes too; an Omarchy plugin stays installed.
-              mg.act(["remove", row.modelData.id].concat(row.modelData.kind === "source" ? ["--uninstall"] : []),
-                row.modelData.id)
+              // A section's folder always goes; a legacy Omarchy plugin
+              // stays installed, only off the deck.
+              mg.act(["remove", row.modelData.id], row.modelData.id)
             } else {
               mg.armedId = row.modelData.id
               disarm.restart()

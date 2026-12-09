@@ -7,7 +7,7 @@ That distinction matters because both words are already spoken for:
 | Term | Means | Owned by |
 | --- | --- | --- |
 | plugin | a directory with `manifest.json`, discovered by Omarchy | Omarchy |
-| section | a QML component listed in Deck's `sections.json` | Deck |
+| section | a QML component in a folder described by `deck.json`, installed into Deck on its own | Deck |
 
 A section is not a plugin. It has no manifest, Omarchy never discovers it, and
 it cannot be installed with `omarchy plugin add`. Only Deck reads it.
@@ -15,30 +15,54 @@ it cannot be installed with `omarchy plugin add`. Only Deck reads it.
 The host (`qml/Panel.qml`) lays out tiles, owns gestures, and swaps pages. It
 never imports a system service. Everything it knows comes from the section.
 
-## The registry
+## A section folder: deck.json
 
-`sections.json`:
+A section is a folder, either a whole repository or a folder inside one. It
+describes itself in `deck.json`:
+
+```json
+{ "version": "1.2.0",
+  "sections": [
+    { "id": "weather", "title": "Weather", "icon": "☀", "description": "Today and tomorrow",
+      "file": "deck/Section.qml", "page": "deck/Page.qml", "span": 2, "rows": 1 } ] }
+```
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `version` | string | required | the folder's version, shown on **Sections** |
 | `id` | string | required | unique within Deck; also the name used by the `toggleSection` IPC call |
 | `title` | string | `id` | the page header |
-| `file` | string | required | section component; relative to Deck's root, or absolute for an added section |
-| `page` | string | none | detail page, same path rules; omit for no page |
-| `span` | `1`, `2` or `4` | `2` | grid units across: 1 is a square and renders icon-only, 2 is half width, 4 is a full row |
-| `rows` | `1` or `2` | `1` | grid units tall; 2 makes the 2x2 cluster tile |
-| `hidden` | bool | `false` | leave it out of the grid |
+| `file` | string | required | section component, relative to the folder |
+| `page` | string | none | detail page, relative to the folder; omit for no page |
+| `span` | `1`, `2` or `4` | `2` | default width: 1 is a square and renders icon-only, 2 is half width, 4 is a full row |
+| `rows` | `1` or `2` | `1` | default height; 2 makes the 2x2 cluster tile |
+| `hidden` | bool | `false` | installed but off the grid until placed |
 | `icon`, `description` | string | none | shown on the Add page before the section has loaded |
-| `repo`, `path` | string | none | added sections only: the GitHub repository and the folder in it, for Update and layout export |
 
-Two files carry this shape. `sections.json` in Deck's root lists the sections
-built into Deck, with paths relative to that root. `~/.config/deck/sections.json`
-lists the sections added on top, with absolute paths into their clones under
-`~/.local/share/deck/sources/`. Deck merges them, and a built-in id always wins
-over an added one with the same id.
+A folder may offer several sections (Connectivity also offers Airplane); each is
+installed on its own, with its own copy of the folder. A folder without
+`deck.json` still works: `deck/Section.qml` is the section, `deck/Page.qml` its
+page, and the id is the folder's name.
+
+A section only uses files inside its folder: it is copied on its own, so `../`
+out of the folder does not exist once installed.
+
+## The registry
+
+`~/.config/deck/sections.json` lists every installed section, Deck's default
+ones included. `scripts/deck-sections` writes it; Deck only reads it. Each entry
+is the `deck.json` entry with absolute paths, plus where it came from:
+
+| Key | Meaning |
+| --- | --- |
+| `file`, `page` | absolute, under `~/.local/share/deck/sections/<id>/` |
+| `repo`, `path` | the GitHub repository and the folder in it (empty for the root) |
+| `section` | which section of that folder's `deck.json` |
+| `version`, `commit`, `tree` | what is installed: the folder's version, the commit, and the folder's git tree, which is what Update compares |
 
 The registry is explicit. Nothing is scanned, so a half-written section cannot
-appear in the panel.
+appear in the panel. A registry without `"version": 2` is from an older Deck;
+Deck runs `deck-sections migrate` once to bring it over.
 
 ## Section.qml
 
@@ -200,9 +224,10 @@ Item {
 }
 ```
 
-Registered in `sections.json`:
+Described in `deck.json` next to it:
 
 ```json
-{ "id": "example", "title": "Example",
-  "file": "sections/example/deck/Section.qml", "page": "sections/example/deck/Page.qml", "span": 4 }
+{ "version": "0.1.0",
+  "sections": [ { "id": "example", "title": "Example",
+                  "file": "deck/Section.qml", "page": "deck/Page.qml", "span": 4 } ] }
 ```

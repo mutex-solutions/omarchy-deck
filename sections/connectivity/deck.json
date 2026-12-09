@@ -1,0 +1,26 @@
+{
+  "version": "0.1.10",
+  "sections": [
+    {
+      "id": "connectivity",
+      "title": "Connectivity",
+      "icon": "≋",
+      "description": "Wi-Fi, Bluetooth, Tailscale and airplane mode as one 2x2 block",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 2,
+      "hidden": true
+    },
+    {
+      "id": "airplane",
+      "title": "Airplane",
+      "icon": "󰀝",
+      "description": "Airplane mode on its own tile (part of Connectivity)",
+      "file": "deck/Airplane.qml",
+      "span": 2,
+      "rows": 1,
+      "hidden": true
+    }
+  ]
+}

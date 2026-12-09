@@ -1,164 +1,24 @@
 #!/usr/bin/env bash
 #
-# Add a Deck section from a git repository, optionally from a folder inside it.
+# Install a Deck section from a GitHub repository, or from a folder inside one.
 #
-#   deck-add-section https://github.com/acme/deck-extras --path sections/weather
 #   deck-add-section https://github.com/acme/omarchy-weather
+#   deck-add-section https://github.com/acme/deck-extras --path sections/weather
 #   deck-add-section https://github.com/acme/deck-extras/tree/main/sections/weather
 #
 # Options:
-#   --path <dir>          folder of the repository holding deck/Section.qml
+#   --path <dir>          the folder holding deck.json or deck/Section.qml
 #                         (default: the repository root)
-#   --section-id <id>     the registry key (default: the folder's name)
-#   --section-file <f>    a deck/*.qml other than deck/Section.qml
-#   --title <text>        the page title (default: manifest name, else the id)
+#   --section-id <id>     which section, when the folder's deck.json has several
+#   --section-file <f>    a deck/*.qml other than deck/Section.qml (no deck.json)
+#   --title <text>        the page title
 #
-# A section is not a plugin, so the repository is not installed with
-# `omarchy plugin add`. It is cloned once per repository into
-# ~/.local/share/deck/sources/<owner>/<repo>, and its entry, with `repo` and
-# `path` so it can be checked and updated, is merged into
-# ~/.config/deck/sections.json with one atomic rename.
+# The section is copied into ~/.local/share/deck/sections/<id>/ and registered
+# in ~/.config/deck/sections.json with its repo, path and commit, so it is
+# checked, updated and removed on its own (scripts/deck-sections).
 #
-# The sections built into Deck are already registered; asking for one of them
-# reports it and changes nothing.
-#
-# One JSON object on stdout, always. Exit 0 only when the registry was written.
+# One JSON object on stdout, always. Exit 0 only when it was installed.
 
-set -euo pipefail
-
-CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
-DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
-USER_REG="$CONFIG/deck/sections.json"
-SOURCES_DIR="$DATA/deck/sources"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REGISTRY="$SCRIPT_DIR/deck-registry"
-SELF_SLUG="mutex-solutions/omarchy-deck"
-
-URL=""
-WANT_PATH=""
-WANT_TITLE=""
-WANT_SECTION_ID=""
-WANT_SECTION_FILE=""
-
-usage() { sed -n '3,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
-
-json_fail() {
-  jq -nc --arg error "$1" '{ok:false, error:$error}' 2>/dev/null \
-    || printf '{"ok":false,"error":"%s"}\n' "$1"
-  exit 1
-}
-
-while (($# > 0)); do
-  case "$1" in
-    --path)         WANT_PATH="${2:?--path needs a value}"; shift 2 ;;
-    --section-id)   WANT_SECTION_ID="${2:?--section-id needs a value}"; shift 2 ;;
-    --section-file) WANT_SECTION_FILE="${2:?--section-file needs a value}"; shift 2 ;;
-    --title)        WANT_TITLE="${2:?--title needs a value}"; shift 2 ;;
-    --id)           shift 2 ;;  # accepted from older callers; the plugin id no longer matters
-    -h|--help)      usage; exit 0 ;;
-    --*)            json_fail "unknown option $1" ;;
-    *)              URL="$1"; shift ;;
-  esac
-done
-
-command -v jq >/dev/null || json_fail "jq is required"
-command -v git >/dev/null || json_fail "git is required"
-[[ -n $URL ]] || json_fail "a GitHub URL is required"
-
-# https://github.com/o/r(.git)(/tree/<branch>/<path>) or git@github.com:o/r
-u="${URL%/}"
-u="${u#https://github.com/}"; u="${u#http://github.com/}"; u="${u#git@github.com:}"
-[[ $u != "$URL" && $u != "${URL%/}" ]] || json_fail "only GitHub URLs are accepted"
-if [[ $u =~ ^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/tree/[^/]+/(.+)$ ]]; then
-  SLUG="${BASH_REMATCH[1]}"
-  [[ -n $WANT_PATH ]] || WANT_PATH="${BASH_REMATCH[2]}"
-else
-  SLUG="$u"
-fi
-SLUG="${SLUG%.git}"
-[[ $SLUG =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || json_fail "not a GitHub repository: $URL"
-REPO="https://github.com/$SLUG"
-
-# The folder inside the repository: relative, no climbing out of the clone.
-SUB="${WANT_PATH#./}"; SUB="${SUB%/}"
-if [[ -n $SUB ]]; then
-  [[ ${SUB:0:1} != / ]] || json_fail "--path must be relative to the repository"
-  case "/$SUB/" in */../*|*/./*) json_fail "--path must be a folder inside the repository" ;; esac
-fi
-
-# Built into Deck: nothing to install.
-if [[ ${SLUG,,} == "$SELF_SLUG" ]]; then
-  sid="${WANT_SECTION_ID:-${SUB##*/}}"
-  if bash "$REGISTRY" | jq -e --arg id "$sid" 'any(.sections[]; .id == $id and .builtin)' >/dev/null; then
-    jq -nc --arg id "$sid" '{ok:true, id:$id, builtin:true, note:"already built into Deck"}'
-    exit 0
-  fi
-  json_fail "Deck has no built-in section named ${sid:-that}"
-fi
-
-# Clone once per repository; a second section from it reuses the clone.
-CLONE="$SOURCES_DIR/$SLUG"
-if [[ -d $CLONE/.git ]]; then
-  origin="$(git -C "$CLONE" remote get-url origin 2>/dev/null || true)"
-  [[ ${origin%.git} == "$REPO" ]] || json_fail "$CLONE is a clone of something else ($origin)"
-else
-  mkdir -p "$(dirname "$CLONE")"
-  out="$(GIT_TERMINAL_PROMPT=0 git clone --quiet -- "$REPO.git" "$CLONE" 2>&1)" || {
-    rm -rf "$CLONE"
-    # A private repository is reachable with the user's gh login.
-    if command -v gh >/dev/null 2>&1 && gh repo clone "$SLUG" "$CLONE" -- --quiet >/dev/null 2>&1; then :
-    else json_fail "could not clone $REPO: $(tail -1 <<< "$out")"; fi
-  }
-fi
-
-DIR="$CLONE${SUB:+/$SUB}"
-[[ -d $DIR ]] || json_fail "$SLUG has no folder ${SUB:-.}"
-
-REL_SECTION="${WANT_SECTION_FILE:-deck/Section.qml}"
-case "$REL_SECTION" in deck/*.qml) ;; *) json_fail "--section-file must be a deck/*.qml path" ;; esac
-SECTION="$DIR/$REL_SECTION"
-[[ -f $SECTION ]] || json_fail "${SUB:-the repository root} has no $REL_SECTION"
-
-# A second section in the same folder gets a page beside it, not the folder's
-# generic deck/Page.qml (which belongs to deck/Section.qml).
-if [[ -n $WANT_SECTION_FILE ]]; then PAGE="${SECTION%.qml}Page.qml"; else PAGE="$DIR/deck/Page.qml"; fi
-[[ -f $PAGE ]] || PAGE=""
-
-NAME_FROM_DIR="${SUB##*/}"
-[[ -n $NAME_FROM_DIR ]] || { NAME_FROM_DIR="${SLUG#*/}"; NAME_FROM_DIR="${NAME_FROM_DIR#omarchy-}"; NAME_FROM_DIR="${NAME_FROM_DIR#deck-}"; }
-TITLE="$WANT_TITLE"
-[[ -n $TITLE || ! -f $DIR/manifest.json ]] || TITLE="$(jq -r '.name // empty' "$DIR/manifest.json" 2>/dev/null || true)"
-
-tmp="$(mktemp)"
-trap 'rm -f "$tmp" "$tmp.new"' EXIT
-if [[ -f $USER_REG ]]; then cp "$USER_REG" "$tmp"; else printf '{"sections":[]}\n' > "$tmp"; fi
-jq -e . "$tmp" >/dev/null 2>&1 || json_fail "~/.config/deck/sections.json is not valid JSON"
-
-# Re-adding the same section updates its entry in place.
-EXISTING_ID="$(jq -r --arg file "$SECTION" '[.sections[] | select(.file == $file) | .id] | first // empty' "$tmp")"
-ENTRY_ID="${EXISTING_ID:-${WANT_SECTION_ID:-$NAME_FROM_DIR}}"
-
-# Never shadow a built-in or a different section: fall back to owner.id.
-taken="$(bash "$REGISTRY" | jq -r --arg id "$ENTRY_ID" --arg file "$SECTION" \
-  '[.sections[] | select(.id == $id and .file != $file)] | length')"
-[[ $taken == 0 ]] || ENTRY_ID="${SLUG%%/*}.$ENTRY_ID"
-[[ -n $TITLE ]] || TITLE="$ENTRY_ID"
-
-jq --arg id "$ENTRY_ID" --arg title "$TITLE" --arg file "$SECTION" --arg page "$PAGE" \
-   --arg repo "$REPO" --arg path "$SUB" '
-  (.sections // []) as $sections
-  | ($sections | map(select(.id == $id or .file == $file)) | first) as $old
-  | (($old // {}) + { id: $id, title: $title, file: $file, repo: $repo, path: $path }
-     + (if $page == "" then {} else { page: $page } end)
-     + { span: (($old.span) // 2), rows: (($old.rows) // 1) }) as $entry
-  | .sections = (if $old
-      then ($sections | map(if (.id == $id or .file == $file) then $entry else . end))
-      else ($sections + [$entry]) end)
-' "$tmp" > "$tmp.new" || json_fail "the registry could not be written"
-
-mkdir -p "$(dirname "$USER_REG")"
-mv "$tmp.new" "$USER_REG"
-
-jq -nc --arg id "$ENTRY_ID" --arg title "$TITLE" --arg file "$SECTION" --arg page "$PAGE" \
-  --arg repo "$REPO" --arg path "$SUB" \
-  '{ok:true, id:$id, title:$title, file:$file, page:$page, repo:$repo, path:$path}'
+case "${1:-}" in -h|--help) sed -n '3,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+exec bash "$SCRIPT_DIR/deck-sections" install "$@"

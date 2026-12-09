@@ -19,39 +19,56 @@ while read -r ep; do
   test -f "$ep" || { echo "missing entry point: $ep" >&2; exit 1; }
 done < <(jq -r '.entryPoints[]' manifest.json)
 
-# The built-in registry: unique ids, relative paths, and every file present.
-jq -e '.sections | type == "array"' sections.json >/dev/null || { echo "sections.json has no sections list" >&2; exit 1; }
-dupes=$(jq -r '[.sections[].id] | group_by(.) | map(select(length > 1) | .[0]) | join(" ")' sections.json)
-[ -z "$dupes" ] || { echo "sections.json repeats ids: $dupes" >&2; exit 1; }
-while IFS=$'\x1f' read -r sid file page; do
-  case "$file" in /*) echo "$sid: file must be relative to Deck" >&2; exit 1;; esac
-  test -f "$file" || { echo "$sid: missing $file" >&2; exit 1; }
-  [ -z "$page" ] || test -f "$page" || { echo "$sid: missing $page" >&2; exit 1; }
-done < <(jq -r '.sections[] | [.id, .file, (.page // "")] | join("\u001f")' sections.json)
-jq -e '.sections | type == "array"' catalog.json >/dev/null || { echo "catalog.json has no sections list" >&2; exit 1; }
+# Each section folder describes itself in deck.json: a version, and sections
+# whose files exist inside the folder. Ids are unique across folders.
+for m in sections/*/deck.json; do
+  d="${m%/deck.json}"
+  jq -e '(.version | type == "string" and length > 0) and (.sections | type == "array" and length > 0)' "$m" >/dev/null \
+    || { echo "$m: needs a version and a sections list" >&2; exit 1; }
+  while IFS=$'\x1f' read -r sid file page; do
+    case "$file$page" in /*|*..*) echo "$m: $sid: paths stay inside the folder" >&2; exit 1;; esac
+    test -f "$d/$file" || { echo "$m: $sid: missing $file" >&2; exit 1; }
+    [ -z "$page" ] || test -f "$d/$page" || { echo "$m: $sid: missing $page" >&2; exit 1; }
+  done < <(jq -r '.sections[] | [.id, .file, (.page // "")] | join("\u001f")' "$m")
+done
+for d in sections/*/; do
+  test -f "$d/deck.json" || { echo "${d%/} has no deck.json" >&2; exit 1; }
+done
+dupes=$(jq -rs '[.[].sections[].id] | group_by(.) | map(select(length > 1) | .[0]) | join(" ")' sections/*/deck.json)
+[ -z "$dupes" ] || { echo "section ids repeat across folders: $dupes" >&2; exit 1; }
 
-# Presets are layouts of built-in sections only, with a title for their chip.
+# The catalog offers Deck's own sections by repo + path; every folder but the
+# template is in it, and every entry points at a real section.
+jq -e '.sections | type == "array"' catalog.json >/dev/null || { echo "catalog.json has no sections list" >&2; exit 1; }
+while IFS=$'\x1f' read -r cid repo path want; do
+  [ "$repo" = https://github.com/mutex-solutions/omarchy-deck ] || continue
+  test -f "$path/deck.json" || { echo "catalog: $cid: no $path/deck.json" >&2; exit 1; }
+  jq -e --arg w "$want" 'any(.sections[]; .id == $w)' "$path/deck.json" >/dev/null \
+    || { echo "catalog: $cid: $path has no section $want" >&2; exit 1; }
+done < <(jq -r '.sections[] | [.id, .repo, (.path // ""), (.section // .id)] | join("\u001f")' catalog.json)
+for d in sections/*/; do
+  d="${d%/}"; [ "$d" = sections/example ] && continue   # the template, not a control
+  jq -e --arg p "$d" 'any(.sections[]; .path == $p)' catalog.json >/dev/null \
+    || { echo "$d is not offered in catalog.json" >&2; exit 1; }
+done
+
+# Presets are layouts with a title for their chip; every section in one can be
+# installed (it names a repository).
 for f in presets/*.json; do
-  bad=$(jq -r --slurpfile reg sections.json '
-    ($reg[0].sections | map(.id)) as $ids
-    | if .kind != "deck-layout" or (.sections | type) != "array" then "not a deck-layout"
-      elif (.title // "") == "" then "no title"
-      else ([.sections[] | select(.builtin != true or (.id as $i | $ids | index($i)) == null) | .id]
-            | if length > 0 then "unknown or non-built-in sections: " + join(", ") else empty end)
-      end' "$f") || bad="invalid JSON"
+  bad=$(jq -r '
+    if .kind != "deck-layout" or (.sections | type) != "array" then "not a deck-layout"
+    elif (.title // "") == "" then "no title"
+    else ([.sections[] | select((.repo // "") == "") | .id]
+          | if length > 0 then "sections without a repo: " + join(", ") else empty end)
+    end' "$f") || bad="invalid JSON"
   [ -z "$bad" ] || { echo "$f: $bad" >&2; exit 1; }
+  missing=$(jq -r --slurpfile cat catalog.json '[.sections[].id] - [$cat[0].sections[].id] | join(", ")' "$f")
+  [ -z "$missing" ] || { echo "$f: not in catalog.json: $missing" >&2; exit 1; }
 done
 
 # A section folder is not a plugin: a manifest there would make it look like one.
 stray=$(find sections -mindepth 2 -maxdepth 2 -name manifest.json | head -1)
 [ -z "$stray" ] || { echo "$stray: sections are not plugins and carry no manifest" >&2; exit 1; }
-
-# Every section folder that ships deck/Section.qml is registered.
-for d in sections/*/deck/Section.qml; do
-  [ "$d" = sections/example/deck/Section.qml ] && continue  # the template, not a control
-  jq -e --arg f "$d" 'any(.sections[]; .file == $f)' sections.json >/dev/null \
-    || { echo "$d is not listed in sections.json" >&2; exit 1; }
-done
 
 # Shell scripts parse.
 for f in scripts/* sections/*/scripts/* sections/*/bin/* sections/*/install.sh; do
