@@ -1,5 +1,115 @@
 {
-  "_comment": "Sections that can be added to Deck but are not built in. Each entry names a GitHub repository and, optionally, the folder inside it that holds deck/Section.qml: { id, title, icon, description, repo, path, sectionId, sectionFile }. Deck's own sections are built in (sections.json) and are not listed here. Any repository with a catalog.json of this shape can be added as a source.",
-  "version": 1,
-  "sections": []
+  "_comment": "Sections Deck offers on its Add page. Each names a GitHub repository and the folder in it that holds deck.json (or deck/Section.qml): { id, title, icon, description, repo, path, section }. path empty or absent means the repository root; section picks one of several sections in that folder. default: true ones are installed on first run. Any repository with a catalog.json of this shape can be added as a source.",
+  "version": 2,
+  "sections": [
+    {
+      "id": "audio",
+      "title": "Audio",
+      "icon": "󰕾",
+      "description": "Output, microphone, per-app streams and Bluetooth codec",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/audio",
+      "default": true
+    },
+    {
+      "id": "display",
+      "title": "Display",
+      "icon": "☼",
+      "description": "Arrangement, resolution, scale, rate and brightness",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/display",
+      "default": true
+    },
+    {
+      "id": "sessions",
+      "title": "Sessions",
+      "icon": "▤",
+      "description": "Move windows, workspaces and sessions between displays",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/sessions",
+      "default": true
+    },
+    {
+      "id": "nightlight",
+      "title": "Night light",
+      "icon": "☾",
+      "description": "Warm the screen after dark",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/nightlight",
+      "default": true
+    },
+    {
+      "id": "lid-awake",
+      "title": "Lid Awake",
+      "icon": "▭",
+      "description": "Keep the machine awake with the lid closed",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/lid-awake",
+      "default": true
+    },
+    {
+      "id": "calendar",
+      "title": "Calendar",
+      "icon": "󰃭",
+      "description": "Upcoming events, reminders and a month view from Google Calendar",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/calendar",
+      "default": true
+    },
+    {
+      "id": "wifi",
+      "title": "Wi-Fi",
+      "icon": "󰤨",
+      "description": "Networks, scanning and the current connection",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/wifi",
+      "default": true
+    },
+    {
+      "id": "bluetooth",
+      "title": "Bluetooth",
+      "icon": "󰂯",
+      "description": "Devices, pairing and audio routing",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/bluetooth",
+      "default": true
+    },
+    {
+      "id": "tailscale",
+      "title": "Tailscale",
+      "icon": "⬡",
+      "description": "Tailnet status, machines, exit nodes and accounts",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/tailscale",
+      "default": true
+    },
+    {
+      "id": "connectivity",
+      "title": "Connectivity",
+      "icon": "≋",
+      "description": "Wi-Fi, Bluetooth, Tailscale and airplane mode as one 2x2 block",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/connectivity",
+      "default": true
+    },
+    {
+      "id": "airplane",
+      "title": "Airplane",
+      "icon": "󰀝",
+      "description": "Airplane mode on its own tile (part of Connectivity)",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/connectivity",
+      "section": "airplane",
+      "default": true
+    },
+    {
+      "id": "battery",
+      "title": "Battery",
+      "icon": "󰂄",
+      "description": "Charge limit: stop and start thresholds, charge to 100% once, pause",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/battery",
+      "default": true
+    }
+  ]
 }

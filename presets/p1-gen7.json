@@ -18,65 +18,75 @@
     {
       "id": "audio",
       "title": "Audio",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/audio",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "display",
       "title": "Display",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/display",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "sessions",
       "title": "Sessions",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/sessions",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "nightlight",
       "title": "Night light",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/nightlight",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "lid-awake",
       "title": "Lid Awake",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/lid-awake",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "connectivity",
       "title": "Connectivity",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/connectivity",
       "span": 2,
-      "rows": 2,
-      "builtin": true
+      "rows": 2
     },
     {
       "id": "calendar",
       "title": "Calendar",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/calendar",
       "span": 2,
-      "rows": 2,
-      "builtin": true
+      "rows": 2
     },
     {
       "id": "airplane",
       "title": "Airplane",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/connectivity",
+      "section": "airplane",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     },
     {
       "id": "battery",
       "title": "Battery",
+      "repo": "https://github.com/mutex-solutions/omarchy-deck",
+      "path": "sections/battery",
       "span": 2,
-      "rows": 1,
-      "builtin": true
+      "rows": 1
     }
   ]
 }

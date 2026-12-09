@@ -26,9 +26,10 @@ No helper script is involved.
 
 ## In Deck
 
-Built into [Deck](../../README.md): installing Deck installs this section, and
-it lives in `sections/sessions/`. If it is not on the grid, press **Edit → + Add**
-and pick Sessions.
+One of [Deck](../../README.md)'s default sections. Deck installs it on its own into
+`~/.local/share/deck/sections/sessions/`, from `sections/sessions/` in this repository, and
+updates or removes it on its own from **Sections**. If it is not on the grid, press
+**Edit → + Add** and pick Sessions.
 
 ## Limits
 

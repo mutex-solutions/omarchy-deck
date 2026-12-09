@@ -1,0 +1,15 @@
+{
+  "version": "0.1.0",
+  "sections": [
+    {
+      "id": "example",
+      "title": "Example",
+      "icon": "▦",
+      "description": "A template: copy this folder to start a section",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 1
+    }
+  ]
+}

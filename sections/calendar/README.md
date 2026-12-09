@@ -69,16 +69,17 @@ sign-in cannot write.
 
 ## In Deck
 
-Built into [Deck](../../README.md): installing Deck installs this section, and
-it lives in `sections/calendar/`. If it is not on the grid, press **Edit → + Add**
-and pick Calendar.
+One of [Deck](../../README.md)'s default sections. Deck installs it on its own into
+`~/.local/share/deck/sections/calendar/`, from `sections/calendar/` in this repository, and
+updates or removes it on its own from **Sections**. If it is not on the grid, press
+**Edit → + Add** and pick Calendar.
 
 ## For agents and scripts
 
 The panel and an agent share one helper, so an agent needs nothing else:
 
 ```bash
-H=~/.config/omarchy/plugins/mutex-solutions.deck/sections/calendar/scripts/calendar
+H=~/.local/share/deck/sections/calendar/scripts/calendar
 $H range 2026-11-06 2026-11-13
 echo '{"title":"Dentist","date":"2026-11-20","start":"09:30","end":"10:15"}' | $H create
 echo '{"id":"local/abc","title":"Dentist","date":"2026-11-21","start":"10:00"}' | $H update
@@ -134,7 +135,7 @@ Omarchy plugins run unsandboxed, so this is what protects the token, and only th
 omarchy plugin add https://github.com/mutex-solutions/omarchy-deck --enable
 # sign in as above
 omarchy restart shell
-H=~/.config/omarchy/plugins/mutex-solutions.deck/sections/calendar/scripts/calendar
+H=~/.local/share/deck/sections/calendar/scripts/calendar
 $H range "$(date +%F)" "$(date -d +7days +%F)" | jq '{ok, n: (.events | length)}'
 ```
 

@@ -132,7 +132,7 @@ Panel {
         description: String(s.description || ""),
         repo: String(s.repo || ""),
         path: String(s.path || ""),
-        builtin: root.bundledIds[id] === true,
+        version: String(s.version || ""),
         defaultHidden: s.hidden === true,
         shown: o.shown !== undefined ? (o.shown === true) : (s.hidden !== true),
         span: span,
@@ -981,23 +981,20 @@ Panel {
 
   // ---- section registry -------------------------------------------------
   //
-  // Two registries, merged. sections.json in this checkout lists the sections
-  // built into Deck (folders under sections/); ~/.config/deck/sections.json
-  // lists the ones added on top, cloned from their repositories. A built-in id
-  // always wins, so a stale user entry can never replace a built-in section.
-  // scripts/deck-registry does the same merge for the shell helpers.
-  property var bundledSections: []
-  readonly property var bundledIds: {
-    var out = ({})
-    for (var i = 0; i < bundledSections.length; i++) out[String(bundledSections[i].id)] = true
-    return out
-  }
-  property var userSections: []
+  // ~/.config/deck/sections.json lists every section, Deck's default ones
+  // included: each is a folder under ~/.local/share/deck/sections/<id>,
+  // installed from its repository (and folder in it) by scripts/deck-sections,
+  // and updated or removed on its own. A missing registry, or one from an
+  // older Deck (no "version": 2), is set up once by `deck-sections migrate`.
   property bool userRegistryPresent: false
+  property bool migrating: false
+  property bool migrateTried: false
 
   function parseSections(raw, source, fallback) {
     try {
-      return JSON.parse(raw || "{}").sections || []
+      var parsed = JSON.parse(raw || "{}")
+      if (parsed.version !== 2) root.runMigrate()
+      return parsed.sections || []
     } catch (e) {
       // A malformed registry must not take the bar down. Keep what was
       // loaded before and say so where a developer will see it.
@@ -1006,20 +1003,30 @@ Panel {
     }
   }
 
-  function mergeSections() {
-    var out = []
-    var seen = ({})
-    for (var i = 0; i < bundledSections.length; i++) {
-      seen[String(bundledSections[i].id)] = true
-      out.push(bundledSections[i])
+  function runMigrate() {
+    if (migrating || migrateTried) return
+    migrating = true
+    migrateTried = true
+    migrateProc.running = true
+  }
+
+  Process {
+    id: migrateProc
+    command: ["bash", root.pluginDir + "/scripts/deck-sections", "migrate"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var res = JSON.parse(String(text || "{}"))
+          if (res.failed && res.failed.length)
+            console.warn("deck: sections not installed:", JSON.stringify(res.failed))
+        } catch (e) {}
+      }
     }
-    for (var j = 0; j < userSections.length; j++) {
-      var id = String(userSections[j].id)
-      if (seen[id]) continue
-      seen[id] = true
-      out.push(userSections[j])
+    onExited: {
+      root.migrating = false
+      userRegistry.reload()
     }
-    root.registrySections = out
   }
 
   FileView {
@@ -1030,24 +1037,11 @@ Panel {
     onFileChanged: reload()
     onLoaded: {
       root.userRegistryPresent = true
-      root.userSections = root.parseSections(text(), "~/.config/deck/sections.json", root.userSections)
-      root.mergeSections()
+      root.registrySections = root.parseSections(text(), "~/.config/deck/sections.json", root.registrySections)
     }
     onLoadFailed: {
-      root.userSections = []
-      root.mergeSections()
-    }
-  }
-
-  FileView {
-    id: bundledRegistry
-    path: root.pluginDir + "/sections.json"
-    watchChanges: true
-    printErrors: false
-    onFileChanged: reload()
-    onLoaded: {
-      root.bundledSections = root.parseSections(text(), "bundled sections.json", root.bundledSections)
-      root.mergeSections()
+      root.registrySections = []
+      root.runMigrate()
     }
   }
 

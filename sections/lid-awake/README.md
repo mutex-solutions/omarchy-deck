@@ -22,7 +22,7 @@ It comes with [Deck](../../README.md) as a tile; the section installs its
 **Optional: also in the indicator cluster.**
 
 ```bash
-bash ~/.config/omarchy/plugins/mutex-solutions.deck/sections/lid-awake/install.sh
+bash ~/.local/share/deck/sections/lid-awake/install.sh
 ```
 
 Concealed when off, revealed when you hover the indicators, ordered with the
@@ -55,9 +55,10 @@ problem you installed it to avoid.
 
 ## In Deck
 
-Built into [Deck](../../README.md): installing Deck installs this section, and
-it lives in `sections/lid-awake/`. If it is not on the grid, press **Edit → + Add**
-and pick Lid Awake.
+One of [Deck](../../README.md)'s default sections. Deck installs it on its own into
+`~/.local/share/deck/sections/lid-awake/`, from `sections/lid-awake/` in this repository, and
+updates or removes it on its own from **Sections**. If it is not on the grid, press
+**Edit → + Add** and pick Lid Awake.
 
 ## Use it
 

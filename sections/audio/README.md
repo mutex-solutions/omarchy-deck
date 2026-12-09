@@ -4,9 +4,10 @@ Volume, mute and output selection for Omarchy. A section of [Deck](../../README.
 
 ## In Deck
 
-Built into [Deck](../../README.md): installing Deck installs this section, and
-it lives in `sections/audio/`. If it is not on the grid, press **Edit → + Add**
-and pick Audio.
+One of [Deck](../../README.md)'s default sections. Deck installs it on its own into
+`~/.local/share/deck/sections/audio/`, from `sections/audio/` in this repository, and
+updates or removes it on its own from **Sections**. If it is not on the grid, press
+**Edit → + Add** and pick Audio.
 
 ## Headphone EQ
 

@@ -1,0 +1,16 @@
+{
+  "version": "0.1.0",
+  "sections": [
+    {
+      "id": "battery",
+      "title": "Battery",
+      "icon": "󰂄",
+      "description": "Charge limit: stop and start thresholds, charge to 100% once, pause",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 1,
+      "hidden": true
+    }
+  ]
+}

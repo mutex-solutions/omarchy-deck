@@ -1,0 +1,15 @@
+{
+  "version": "0.1.1",
+  "sections": [
+    {
+      "id": "nightlight",
+      "title": "Night light",
+      "icon": "☾",
+      "description": "Warm the screen after dark",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 1
+    }
+  ]
+}

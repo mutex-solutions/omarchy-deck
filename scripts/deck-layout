@@ -70,31 +70,31 @@ case "$cmd" in
       | [.id, (.title // .id), .file, ._span, ._rows,
           (($entries[.id].col) // "" | tostring),
           (($entries[.id].row) // "" | tostring),
-          (.builtin | tostring), (.repo // ""), (.path // "")] | join("\u001f")' "$REG")"
+          (.section // ""), (.repo // ""), (.path // ""), (.sectionFile // "")] | join("\u001f")' "$REG")"
 
     tmp="$(mktemp)"
     trap 'rm -f "$tmp" "$tmp.new" "$REG_TMP"' EXIT
-    while IFS=$'\x1f' read -r id title file span rows col row builtin repo sub; do
+    while IFS=$'\x1f' read -r id title file span rows col row section repo sub sfile; do
       [[ -n $id ]] || continue
       dir="$(dirname "$(dirname "$file")")"
       plugin_id=""
-      if [[ $builtin == true ]]; then
-        repo=""; sub=""
-      elif [[ -z $repo && -f "$dir/manifest.json" ]]; then
+      if [[ -z $repo && -f "$dir/manifest.json" ]]; then
         # Added as an Omarchy plugin, before sections had repo + path.
         plugin_id="$(jq -r '.id // empty' "$dir/manifest.json" 2>/dev/null || true)"
         repo="$(git -C "$dir" remote get-url origin 2>/dev/null || true)"
         repo="${repo%.git}"
       fi
-      rel="${file#"$dir"/}"
+      [[ -n $sfile || -n $section || -n $repo ]] || sfile="${file#"$dir"/}"
       jq -nc --arg id "$id" --arg title "$title" --arg pluginId "$plugin_id" \
-        --arg repo "$repo" --arg path "$sub" --arg sectionFile "$rel" --argjson span "$span" --argjson rows "$rows" \
-        --arg col "$col" --arg row "$row" --argjson builtin "$builtin" \
+        --arg repo "$repo" --arg path "$sub" --arg section "$section" --arg sectionFile "$sfile" \
+        --argjson span "$span" --argjson rows "$rows" --arg col "$col" --arg row "$row" \
         '{id:$id, title:$title}
-         + (if $builtin then {builtin:true} else {repo:$repo}
-              + (if $path == "" then {} else {path:$path} end)
-              + (if $pluginId == "" then {} else {pluginId:$pluginId} end) end)
-         + {sectionFile:$sectionFile, span:$span, rows:$rows}
+         + (if $repo == "" then {} else {repo:$repo} end)
+         + (if $path == "" then {} else {path:$path} end)
+         + (if $section == "" then {} else {section:$section} end)
+         + (if $sectionFile == "" then {} else {sectionFile:$sectionFile} end)
+         + (if $pluginId == "" then {} else {pluginId:$pluginId} end)
+         + {span:$span, rows:$rows}
          + (if $col == "" then {} else {col: ($col | tonumber)} end)
          + (if $row == "" then {} else {row: ($row | tonumber)} end)' \
         >> "$tmp"
@@ -141,7 +141,8 @@ case "$cmd" in
       sub="$(jq -r '.path // empty' <<< "$row")"
       span="$(jq -r '.span // 2' <<< "$row")"
       rows="$(jq -r '.rows // 1' <<< "$row")"
-      section_file="$(jq -r '.sectionFile // "deck/Section.qml"' <<< "$row")"
+      section_file="$(jq -r '.sectionFile // ""' <<< "$row")"
+      section="$(jq -r '.section // ""' <<< "$row")"
       col="$(jq -r '.col // ""' <<< "$row")"
       row_y="$(jq -r '.row // ""' <<< "$row")"
       [[ -n $id ]] || continue
@@ -150,12 +151,14 @@ case "$cmd" in
       if [[ $known == 0 ]]; then
         [[ -n $repo ]] || { missing="$(jq -c --arg id "$id" '. + [$id]' <<< "$missing")"; continue; }
         [[ -x $ADD ]] || fail "deck-add-section is missing"
-        if ! RES="$("$ADD" --section-id "$id" --title "$title" ${sub:+--path "$sub"} \
-             --section-file "$section_file" "$repo" 2>/dev/null)" \
+        if ! RES="$(bash "$ADD" --section-id "${section:-$id}" ${sub:+--path "$sub"} \
+             ${section_file:+--section-file "$section_file"} "$repo" 2>/dev/null)" \
            || [[ "$(jq -r '.ok // false' <<< "$RES" 2>/dev/null)" != true ]]; then
           missing="$(jq -c --arg id "$id" '. + [$id]' <<< "$missing")"
           continue
         fi
+        # Installed under another id when this one was taken (owner.id).
+        id="$(jq -r '.id // empty' <<< "$RES")"
         installed="$(jq -c --arg id "$id" '. + [$id]' <<< "$installed")"
         REG="$(registry)"
       fi

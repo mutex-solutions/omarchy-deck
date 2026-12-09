@@ -1,0 +1,15 @@
+{
+  "version": "0.7.1",
+  "sections": [
+    {
+      "id": "audio",
+      "title": "Audio",
+      "icon": "󰕾",
+      "description": "Output, microphone, per-app streams and Bluetooth codec",
+      "file": "deck/Section.qml",
+      "page": "deck/Page.qml",
+      "span": 2,
+      "rows": 1
+    }
+  ]
+}

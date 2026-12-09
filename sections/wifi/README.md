@@ -4,9 +4,10 @@ Wi-Fi status, networks and connection for Omarchy. A section of [Deck](../../REA
 
 ## In Deck
 
-Built into [Deck](../../README.md): installing Deck installs this section, and
-it lives in `sections/wifi/`. If it is not on the grid, press **Edit → + Add**
-and pick Wi-Fi.
+One of [Deck](../../README.md)'s default sections. Deck installs it on its own into
+`~/.local/share/deck/sections/wifi/`, from `sections/wifi/` in this repository, and
+updates or removes it on its own from **Sections**. If it is not on the grid, press
+**Edit → + Add** and pick Wi-Fi.
 
 Click the Wi-Fi icon for connection details, throughput and ping/loss, band and DNS
 controls, and the grouped network list. Secured networks open an inline password
