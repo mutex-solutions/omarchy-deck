@@ -32,10 +32,15 @@ Column {
   property string busyId: ""
   property var sources: []
   property string sourceError: ""
+  property string sourceStatus: ""
   property bool sourcesBusy: false
+  // Which source an Apply/Refresh/Remove is running for, and which Remove is
+  // armed (a second press confirms).
+  property string sourceBusyId: ""
+  property string sourceArmedId: ""
 
   readonly property string helper: pluginDir + "/scripts/deck-sections"
-  readonly property bool keyboardEditing: urlField.activeFocus || pathField.activeFocus || sourceField.activeFocus
+  readonly property bool keyboardEditing: urlField.activeFocus || pathField.activeFocus || sourceField.activeFocus || sourcePathField.activeFocus
 
   // Deck itself first (kind "host"), then every section on its own row: each
   // has its own version, its own update and its own Remove, whether it came
@@ -167,22 +172,39 @@ Column {
       waitForEnd: true
       onStreamFinished: {
         mg.sourcesBusy = false
-        try {
-          var res = JSON.parse(String(text || "{}"))
-          if (res.ok === false) {
-            mg.sourceAddPending = false
-            mg.sourceError = String(res.error || "that did not work")
+        var busy = mg.sourceBusyId
+        mg.sourceBusyId = ""
+        var res = null
+        try { res = JSON.parse(String(text || "{}")) } catch (e) {}
+        if (!res) return
+        if (res.applied !== undefined) {
+          // Apply prints what it installed; the source list is re-read after.
+          var n = (res.installed || []).length
+          mg.sourceStatus = n > 0 ? "Installed " + res.installed.join(", ")
+            : (res.ok ? "Everything it lists is installed" : "")
+          mg.sourceError = res.ok === false ? String(res.error || "that did not work") : ""
+          if (n > 0) mg.registryChanged()
+          mg.refresh()
+          return
+        }
+        if (res.ok === false) {
+          mg.sourceAddPending = false
+          mg.sourceError = String(res.error || "that did not work")
+          return
+        }
+        if (res.sources) {
+          mg.sources = res.sources
+          mg.sourceError = ""
+          if (sourceAddPending) {
+            sourceAddPending = false
+            sourceField.text = ""
+            sourcePathField.text = ""
+            mg.sourceStatus = "Added. Apply installs its sections, or add them one by one from Edit → + Add."
+            mg.registryChanged()
+          } else if (busy !== "") {
+            mg.registryChanged()
           }
-          else if (res.sources) {
-            mg.sources = res.sources
-            mg.sourceError = ""
-            if (sourceAddPending) {
-              sourceAddPending = false
-              sourceField.text = ""
-              mg.registryChanged()
-            }
-          }
-        } catch (e) {}
+        }
       }
     }
   }
@@ -378,6 +400,9 @@ Column {
       onPicked: {
         mg.registryChanged()
         mg.refresh()
+        // Fetch every catalog again too; refresh() only re-reads them.
+        mg.sourceBusyId = "*"
+        mg.sourcesRun(["source-refresh"])
       }
     }
   }
@@ -567,8 +592,23 @@ Column {
     color: Util.alpha(Color.foreground, 0.1)
   }
 
-  // ---- where extra sections come from ----
+  // ---- catalogs of sections ----
+  //
+  // A source is a catalog: a catalog.json listing sections by repo + folder.
+  // Adding one installs nothing. Apply installs every section it lists that is
+  // not installed yet; its sections can also be added one by one from
+  // Edit → + Add. Removing a source keeps what was installed from it.
   Caps { text: strings.t("deck.sources") }
+
+  Text {
+    width: parent.width
+    wrapMode: Text.Wrap
+    text: "Catalogs of sections. Apply installs everything a catalog lists; "
+      + "or pick single sections from Edit → + Add."
+    color: Util.alpha(Color.foreground, 0.4)
+    font.family: Style.font.family
+    font.pixelSize: Style.font.caption
+  }
 
   Repeater {
     model: mg.sources
@@ -576,12 +616,15 @@ Column {
     delegate: Item {
       id: src
       required property var modelData
+      readonly property bool busy: mg.sourceBusyId === modelData.id
+      readonly property bool armed: mg.sourceArmedId === modelData.id
+      readonly property int missing: Number(modelData.count || 0) - Number(modelData.installed || 0)
       width: mg.width
-      height: Style.space(34)
+      height: Style.space(44)
 
       Column {
         anchors.left: parent.left
-        anchors.right: srcRemove.left
+        anchors.right: srcActions.left
         anchors.rightMargin: Style.space(8)
         anchors.verticalCenter: parent.verticalCenter
         spacing: 1
@@ -594,42 +637,102 @@ Column {
           color: Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.body
+          font.bold: true
         }
 
         Text {
           width: parent.width
           elide: Text.ElideMiddle
           textFormat: Text.PlainText
-          text: String(src.modelData.target)
-          color: Util.alpha(Color.foreground, 0.45)
+          text: {
+            var m = src.modelData
+            var where = String(m.target || "") + (m.path ? "/" + m.path : "")
+            var counts = Number(m.count || 0) + " sections · " + Number(m.installed || 0) + " installed"
+            if (m.error) return counts + "  ·  " + m.error
+            return counts + "  ·  " + where
+          }
+          color: src.modelData.error ? Color.urgent : Util.alpha(Color.foreground, 0.5)
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
         }
       }
 
-      Item {
-        id: srcRemove
+      Row {
+        id: srcActions
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: Style.space(40)
-        height: Style.space(20)
+        spacing: Style.space(6)
+
+        Chip {
+          visible: src.missing > 0
+          label: src.busy ? "Applying…" : "Apply"
+          primary: true
+          enabled: !mg.sourcesBusy
+          accessibleName: "Install every section from " + String(src.modelData.name)
+          onPicked: {
+            if (mg.sourcesBusy) return
+            mg.sourceStatus = ""
+            mg.sourceBusyId = src.modelData.id
+            mg.sourcesRun(["source-apply", src.modelData.id])
+          }
+        }
 
         Chip {
           visible: src.modelData.builtin !== true
+          label: src.busy && !src.armed ? "…" : "Refresh"
           enabled: !mg.sourcesBusy
-          anchors.right: parent.right
-          label: "×"
-          accessibleName: "Remove source " + String(src.modelData.name)
-          onPicked: mg.sourcesRun(["source-remove", src.modelData.id])
+          accessibleName: "Refresh source " + String(src.modelData.name)
+          onPicked: {
+            if (mg.sourcesBusy) return
+            mg.sourceStatus = ""
+            mg.sourceBusyId = src.modelData.id
+            mg.sourcesRun(["source-refresh", src.modelData.id])
+          }
+        }
+
+        Chip {
+          visible: src.modelData.builtin !== true
+          label: src.armed ? "Confirm" : "Remove"
+          warn: src.armed
+          enabled: !mg.sourcesBusy
+          accessibleName: (src.armed ? "Confirm removing source " : "Remove source ") + String(src.modelData.name)
+          onPicked: {
+            if (mg.sourcesBusy) return
+            if (src.armed) {
+              mg.sourceArmedId = ""
+              mg.sourceStatus = "Removed " + src.modelData.name + "; its installed sections stay"
+              mg.sourceBusyId = src.modelData.id
+              mg.sourcesRun(["source-remove", src.modelData.id])
+            } else {
+              mg.sourceArmedId = src.modelData.id
+              sourceDisarm.restart()
+            }
+          }
         }
       }
     }
   }
 
+  Timer {
+    id: sourceDisarm
+    interval: 3500
+    onTriggered: mg.sourceArmedId = ""
+  }
+
+  Caps { text: "ADD A SOURCE" }
+
   Entry {
     id: sourceField
-    placeholder: strings.t("deck.ownerRepoOrHttpsAddressOfACatalogJson")
+    placeholder: "owner/repo, …/tree/main/folder, or https://…/catalog.json"
     onAccepted: if (!mg.sourcesBusy && text.trim() !== "") addSource.picked()
+  }
+
+  // Optional: the folder of the repository that holds catalog.json (or the
+  // path of the .json itself). Empty means catalog.json at the root.
+  Entry {
+    id: sourcePathField
+    placeholder: "Folder with catalog.json (optional), e.g. catalogs"
+    onAccepted: if (!mg.sourcesBusy && sourceField.text.trim() !== "") addSource.picked()
   }
 
   Item {
@@ -640,12 +743,20 @@ Column {
       id: addSource
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
-      label: mg.sourcesBusy ? "Checking…" : "Add source"
+      label: mg.sourcesBusy && mg.sourceAddPending ? "Checking…" : "Add source"
       enabled: !mg.sourcesBusy && sourceField.text.trim() !== ""
       onPicked: {
+        if (mg.sourcesBusy) return
+        if (sourceField.text.trim() === "") {
+          mg.sourceError = "Enter a repo or an address first"
+          return
+        }
         mg.sourceError = ""
+        mg.sourceStatus = ""
         mg.sourceAddPending = true
-        mg.sourcesRun(["source-add", sourceField.text.trim()])
+        var args = ["source-add", sourceField.text.trim()]
+        if (sourcePathField.text.trim() !== "") args = args.concat(["--path", sourcePathField.text.trim()])
+        mg.sourcesRun(args)
       }
     }
 
@@ -656,8 +767,8 @@ Column {
       anchors.verticalCenter: parent.verticalCenter
       elide: Text.ElideRight
       textFormat: Text.PlainText
-      text: mg.sourceError
-      color: Color.urgent
+      text: mg.sourceError !== "" ? mg.sourceError : mg.sourceStatus
+      color: mg.sourceError !== "" ? Color.urgent : Util.alpha(Color.foreground, 0.55)
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
     }

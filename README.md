@@ -195,6 +195,38 @@ repository, folder, commit and version. If the id is already taken by another
 section, the new one becomes `<owner>.<id>`. Private repositories work through
 your `gh` login.
 
+### Sources: catalogs of sections
+
+A **source** is a catalog: a `catalog.json` listing sections by repo and folder,
+like Deck's own [`catalog.json`](catalog.json). Adding one installs nothing; its
+sections appear on **Edit → + Add**, ready to add one by one. On **Sections →
+Sources**, each catalog shows how many sections it lists and how many are
+installed:
+
+- **Apply** installs every section it lists that is not installed yet.
+- **Refresh** fetches the catalog again (**Reload** refreshes all of them).
+- **Remove** forgets the catalog; sections installed from it stay.
+
+Add one with its repository (`catalog.json` at the root), the repository plus a
+folder (second field, or a `…/tree/main/<folder>` link), or the `https://`
+address of any `catalog.json`. You can add as many as you like; Deck's own is
+always first.
+
+```bash
+S=~/.config/omarchy/plugins/mutex-solutions.deck/scripts/deck-sections
+$S source-add acme/deck-extras --path catalogs   # add a catalog
+$S sources                                       # list them, with counts
+$S source-apply acme-extras                      # install all it lists
+$S source-refresh acme-extras
+$S source-remove acme-extras
+```
+
+```json
+{ "name": "Acme extras",
+  "sections": [ { "id": "sky", "title": "Sky", "icon": "☁", "description": "Clouds",
+                  "repo": "https://github.com/acme/deck-extras", "path": "sections/sky" } ] }
+```
+
 ### Writing a section
 
 1. Copy [`sections/example`](sections/example) to `sections/<name>`, change the

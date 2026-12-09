@@ -53,6 +53,11 @@ installed.
 - **Add from GitHub** has a second, optional field for the folder inside the
   repository (both on Sections and on the Add page); `installPath` does the same
   over IPC.
+- **Sources are catalogs, and say so.** Each shows how many sections it lists
+  and how many are installed, with **Apply** (install all that are missing),
+  **Refresh** and **Remove** (installed sections stay). A source can be a
+  repository, a folder in one (`--path`, or a second field), or an https
+  address; it takes the catalog's own `name`. **Reload** refreshes every source.
 - **Migration** is automatic: Deck runs `deck-sections migrate` when the
   registry is from an older Deck. 0.11.0's sections, the old per-section
   plugins, and sections added from repositories (0.11.0's full clones) are all
