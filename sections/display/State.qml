@@ -567,6 +567,13 @@ Item {
         var parsed = t === "" ? {} : JSON.parse(t)
         s.store = { monitors: parsed.monitors || {}, layouts: parsed.layouts || {} }
         s.storeLoaded = true
+        // The generated file names this section's applier by absolute path.
+        // When the section moves (it was its own plugin before Deck 0.11),
+        // Hyprland would skip the saved layout until the next save, so
+        // regenerate it now if it points anywhere else.
+        if (Object.keys(s.store.monitors).length > 0
+            && String(layoutFile.text() || "").indexOf("local applier = " + s.luaString(s.applierPath)) < 0)
+          layoutFile.setText(s.layoutScript(s.store))
       } catch (e) {
         // A record that does not parse is left alone rather than overwritten.
         console.warn("display: " + s.storePath + " does not parse; not saving: " + e)
